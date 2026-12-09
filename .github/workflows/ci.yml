@@ -1,0 +1,155 @@
+# .github/workflows/ci.yml
+# CI do impactar: back-end (Maven + Postgres real) e front-end (lint, tipos, build).
+# Um único check obrigatório ("CI OK") para a proteção da main.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read   # usado pelo paths-filter em PRs
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # ------------------------------------------------------------------
+  # Descobre o que mudou para pular o que não precisa rodar
+  # ------------------------------------------------------------------
+  changes:
+    name: Detectar mudanças
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+
+  # ------------------------------------------------------------------
+  # Back-end: Java 21 + Postgres 16 (migrations Flyway reais)
+  # ------------------------------------------------------------------
+  backend:
+    name: Back-end
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: impactar_test
+          POSTGRES_USER: impactar
+          POSTGRES_PASSWORD: impactar
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U impactar -d impactar_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/impactar_test
+      DB_USERNAME: impactar
+      DB_PASSWORD: impactar
+      JWT_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef   # só CI, >= 32 bytes
+      MAIL_ENABLED: "false"
+      COOKIE_SECURE: "false"
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      # mvnw está sem bit de execução no git (100644)
+      - name: Permissão do Maven Wrapper
+        run: chmod +x mvnw
+
+      - name: Build e testes
+        run: ./mvnw -B -ntp verify
+
+      - name: Relatórios de teste (em caso de falha)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: backend/target/surefire-reports/
+          retention-days: 7
+
+  # ------------------------------------------------------------------
+  # Front-end: lint, tipos e build
+  # ------------------------------------------------------------------
+  frontend:
+    name: Front-end
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+
+    env:
+      API_URL: http://localhost:8080   # fictícia: só para o build (rewrites)
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Tipos
+        run: |
+          npx next typegen
+          npx tsc --noEmit
+      - name: Build
+        run: npm run build
+
+  # ------------------------------------------------------------------
+  # Check único exigido pela proteção da main
+  # ------------------------------------------------------------------
+  ci-ok:
+    name: CI OK
+    needs: [changes, backend, frontend]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar resultado
+        run: |
+          echo "backend=${{ needs.backend.result }} frontend=${{ needs.frontend.result }}"
+          if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            exit 1
+          fi
