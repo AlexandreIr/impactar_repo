@@ -1,5 +1,6 @@
 package br.com.impactar.auth;
 
+import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,17 +20,20 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Clock clock;
 
     /** Hash fictício: e-mail inexistente leva o mesmo tempo que senha errada (evita enumeração). */
     private final String dummyHash;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, Clock clock) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.clock = clock;
         this.dummyHash = passwordEncoder.encode("impactar-timing-dummy-password");
     }
 
-    @Transactional(readOnly = true)
+    /** Login com sucesso registra last_login_at. Falhas não gravam nada. */
+    @Transactional
     public User authenticate(String email, String rawPassword) {
         Optional<User> found = userRepository.findByEmail(User.normalizeEmail(email));
         if (found.isEmpty()) {
@@ -41,6 +45,7 @@ public class AuthService {
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash()) || !user.isActive()) {
             throw ApiException.unauthorized(INVALID_CREDENTIALS);
         }
+        userRepository.updateLastLoginAt(user.getId(), clock.instant());
         return user;
     }
 

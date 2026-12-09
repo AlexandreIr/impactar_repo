@@ -159,10 +159,10 @@ export default function ProfilePage() {
       .catch((error) => toast.error(getErrorMessage(error)));
   }, []);
 
-  async function handleLogout() {
+  async function handleLogout(everywhere: boolean) {
     setLoggingOut(true);
     try {
-      await authService.logout();
+      await (everywhere ? authService.logoutAll() : authService.logout());
     } finally {
       window.location.assign(LOGIN_PATH);
     }
@@ -209,11 +209,16 @@ export default function ProfilePage() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Sair da conta</CardTitle>
-                <CardDescription>Encerra a sessão neste navegador.</CardDescription>
+                <CardDescription>
+                  Encerra a sessão neste navegador ou em todos os dispositivos em que você entrou.
+                </CardDescription>
               </CardHeader>
-              <CardContent>
-                <Button variant="outline" onClick={handleLogout} disabled={loggingOut}>
+              <CardContent className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={() => handleLogout(false)} disabled={loggingOut}>
                   <LogOut className="size-4" /> {loggingOut ? "Saindo..." : "Sair"}
+                </Button>
+                <Button variant="ghost" onClick={() => handleLogout(true)} disabled={loggingOut}>
+                  Sair de todos os dispositivos
                 </Button>
               </CardContent>
             </Card>

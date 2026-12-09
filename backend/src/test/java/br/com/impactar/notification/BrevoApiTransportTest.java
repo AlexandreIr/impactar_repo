@@ -54,7 +54,7 @@ class BrevoApiTransportTest {
                         .body("{\"messageId\":\"<1@relay.brevo.com>\"}"));
 
         transport.send(new OutgoingEmail("ana@impactar.com.br", "Certificado", "<p>Olá</p>", "Olá",
-                new EmailService.Attachment("certificado.pdf", pdf, "application/pdf")));
+                new OutgoingEmail.Attachment("certificado.pdf", pdf, "application/pdf")));
 
         server.verify();
     }

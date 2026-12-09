@@ -5,7 +5,6 @@ import java.util.UUID;
 
 import br.com.impactar.auth.TemporaryPasswordGenerator;
 import br.com.impactar.notification.CredentialsMailer;
-import br.com.impactar.notification.EmailDeliveryException;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.shared.PageResponse;
 import br.com.impactar.user.dto.CreateUserRequest;
@@ -16,7 +15,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,16 +67,11 @@ public class UserAdminService {
             throw ApiException.conflict("Já existe um usuário com este e-mail.");
         }
 
-        String temporaryPassword = passwordGenerator.generate();
+        // Senha inutilizável até o e-mail sair: a provisória é gerada no envio (CredentialsMailer)
         User user = userRepository.saveAndFlush(
-                new User(request.name().trim(), email, passwordEncoder.encode(temporaryPassword), request.role()));
+                new User(request.name().trim(), email, unusablePasswordHash(), request.role()));
 
-        try {
-            credentialsMailer.sendWelcome(user, temporaryPassword);
-        } catch (EmailDeliveryException ex) {
-            throw new ApiException(HttpStatus.BAD_GATEWAY,
-                    "Não foi possível enviar o e-mail com o acesso. O usuário não foi criado.");
-        }
+        credentialsMailer.queueWelcome(user);
         return UserResponse.from(user);
     }
 
@@ -108,15 +101,14 @@ public class UserAdminService {
             throw ApiException.badRequest("Ative o usuário antes de reenviar o acesso.");
         }
 
-        String temporaryPassword = passwordGenerator.generate();
-        user.resetPassword(passwordEncoder.encode(temporaryPassword));
+        // A senha atual deixa de valer agora; a nova provisória chega por e-mail
+        user.resetPassword(unusablePasswordHash());
+        credentialsMailer.queueAccessReset(user);
+    }
 
-        try {
-            credentialsMailer.sendPasswordReset(user, temporaryPassword);
-        } catch (EmailDeliveryException ex) {
-            throw new ApiException(HttpStatus.BAD_GATEWAY,
-                    "Não foi possível enviar o e-mail. A senha não foi alterada.");
-        }
+    /** Hash de uma senha aleatória descartada: ninguém consegue entrar com ela. */
+    private String unusablePasswordHash() {
+        return passwordEncoder.encode(passwordGenerator.generate() + passwordGenerator.generate());
     }
 
     private User findUser(UUID userId) {

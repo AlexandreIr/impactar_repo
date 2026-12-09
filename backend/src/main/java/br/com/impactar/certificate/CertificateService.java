@@ -6,13 +6,11 @@ import java.util.UUID;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.certificate.dto.CertificateResponse;
 import br.com.impactar.certificate.dto.CertificateVerificationResponse;
-import br.com.impactar.notification.EmailDeliveryException;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.shared.Text;
 import br.com.impactar.user.User;
 import br.com.impactar.user.UserRepository;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,9 +55,10 @@ public class CertificateService {
     }
 
     /**
-     * Envia o PDF para o e-mail informado ou, se vazio, para o e-mail do próprio usuário. Retorna o destino.
-     * Sem transação: não segura conexão do banco durante o envio SMTP.
+     * Coloca o certificado na fila de e-mails, para o e-mail informado ou, se vazio,
+     * para o do próprio usuário. Retorna o destino. O PDF é gerado no envio.
      */
+    @Transactional
     public String sendByEmail(UUID certificateId, String email, CurrentUser user) {
         Certificate certificate = getMine(certificateId, user);
         String to = Text.trimToNull(email);
@@ -69,11 +68,7 @@ public class CertificateService {
                     .orElseThrow(() -> ApiException.unauthorized("Sessão inválida. Faça login novamente."));
         }
 
-        try {
-            mailer.send(to, certificate, pdfRenderer.render(certificate));
-        } catch (EmailDeliveryException ex) {
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "Não foi possível enviar o e-mail. Tente novamente.");
-        }
+        mailer.queue(to, certificate);
         return to;
     }
 

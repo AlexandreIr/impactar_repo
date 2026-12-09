@@ -1,73 +1,51 @@
 package br.com.impactar.notification;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class EmailServiceTest {
 
-    /** Provedor falso: registra os envios ou falha sempre. */
-    private static final class FakeTransport implements MailTransport {
-        private final String name;
-        private final boolean fails;
-        private final List<OutgoingEmail> sent = new ArrayList<>();
+    private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
 
-        FakeTransport(String name, boolean fails) {
-            this.name = name;
-            this.fails = fails;
-        }
+    private final EmailOutboxRepository repository = mock(EmailOutboxRepository.class);
+    private final EmailService service = new EmailService(repository, Clock.fixed(NOW, ZoneOffset.UTC));
 
-        @Override
-        public String name() {
-            return name;
-        }
+    @Test
+    void enqueueOnlyWritesToTheOutbox() {
+        when(repository.save(any(EmailOutbox.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        @Override
-        public void send(OutgoingEmail email) {
-            if (fails) {
-                throw new IllegalStateException(name + " fora do ar");
-            }
-            sent.add(email);
-        }
+        service.enqueue(EmailKind.PASSWORD_RESET, "ana@sp.gov.br", "Redefinição", "<p>link</p>", "link");
+
+        ArgumentCaptor<EmailOutbox> saved = ArgumentCaptor.forClass(EmailOutbox.class);
+        verify(repository).save(saved.capture());
+        assertEquals(EmailStatus.PENDING, saved.getValue().getStatus());
+        assertEquals(1, saved.getValue().getPriority());
+        assertEquals(NOW, saved.getValue().getScheduledAt());
     }
 
     @Test
-    void usesFirstProviderWhenItWorks() {
-        FakeTransport brevo = new FakeTransport("Brevo", false);
-        FakeTransport gmail = new FakeTransport("Gmail", false);
+    void enqueueGeneratedKeepsOnlyTheReference() {
+        UUID certificateId = UUID.randomUUID();
+        when(repository.save(any(EmailOutbox.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        new EmailService(List.of(brevo, gmail)).send("ana@impactar.com.br", "Assunto", "<p>x</p>", "x");
+        service.enqueueGenerated(EmailKind.CERTIFICATE, "ana@sp.gov.br", "Certificado", certificateId);
 
-        assertEquals(1, brevo.sent.size());
-        assertEquals(0, gmail.sent.size());
-    }
-
-    @Test
-    void fallsBackToNextProvider() {
-        FakeTransport brevo = new FakeTransport("Brevo", true);
-        FakeTransport gmail = new FakeTransport("Gmail", false);
-
-        new EmailService(List.of(brevo, gmail)).send("ana@impactar.com.br", "Assunto", "<p>x</p>", "x");
-
-        assertEquals(1, gmail.sent.size());
-        assertEquals("ana@impactar.com.br", gmail.sent.getFirst().to());
-    }
-
-    @Test
-    void throwsWhenAllProvidersFail() {
-        EmailService service = new EmailService(List.of(new FakeTransport("Brevo", true), new FakeTransport("Gmail", true)));
-
-        assertThrows(EmailDeliveryException.class,
-                () -> service.send("ana@impactar.com.br", "Assunto", "<p>x</p>", "x"));
-    }
-
-    @Test
-    void throwsWhenNoProviderConfigured() {
-        assertThrows(EmailDeliveryException.class,
-                () -> new EmailService(List.of()).send("ana@impactar.com.br", "Assunto", "<p>x</p>", "x"));
+        ArgumentCaptor<EmailOutbox> saved = ArgumentCaptor.forClass(EmailOutbox.class);
+        verify(repository).save(saved.capture());
+        assertEquals(certificateId, saved.getValue().getRefId());
+        assertNull(saved.getValue().getHtmlBody());
+        assertEquals(2, saved.getValue().getPriority());
     }
 }

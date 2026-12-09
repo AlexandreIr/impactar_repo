@@ -29,7 +29,7 @@ export function ResetPasswordDialog({ user, onOpenChange, onDone }: ResetPasswor
     setPending(true);
     try {
       await userService.resetPassword(user.id);
-      toast.success(`Nova senha provisória enviada para ${user.email}.`);
+      toast.success(`Nova senha provisória a caminho de ${user.email}. A senha anterior já não vale.`);
       onDone();
       onOpenChange(false);
     } catch (error) {

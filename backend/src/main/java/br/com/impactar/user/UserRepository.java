@@ -1,11 +1,13 @@
 package br.com.impactar.user;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -22,5 +24,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
                or u.email like concat('%', :term, '%')
             """)
     Page<User> search(@Param("term") String term, Pageable pageable);
-}
 
+    /**
+     * Update direto: não dispara @PreUpdate (updated_at continua refletindo
+     * mudanças de cadastro) e não depende da entidade estar carregada.
+     */
+    @Modifying
+    @Query("update User u set u.lastLoginAt = :at where u.id = :id")
+    int updateLastLoginAt(@Param("id") UUID id, @Param("at") Instant at);
+}

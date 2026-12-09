@@ -6,6 +6,10 @@ public record OutgoingEmail(
         String subject,
         String html,
         String text,
-        EmailService.Attachment attachment
+        Attachment attachment
 ) {
+
+    /** Arquivo anexado ao e-mail (ex.: certificado em PDF). */
+    public record Attachment(String fileName, byte[] content, String contentType) {
+    }
 }

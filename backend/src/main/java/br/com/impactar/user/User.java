@@ -1,8 +1,11 @@
 package br.com.impactar.user;
 
+import java.time.Instant;
 import java.util.Locale;
+import java.util.UUID;
 
 import br.com.impactar.shared.BaseEntity;
+import br.com.impactar.shared.Text;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -31,6 +34,18 @@ public class User extends BaseEntity {
 
     @Column(nullable = false)
     private boolean active = true;
+
+    /** Escola (opcional até a carga dos dados). Referência por id: não carrega a escola a cada login. */
+    @Column(name = "school_id")
+    private UUID schoolId;
+
+    /** Registro funcional (RS/RG funcional da SEDUC). Único quando preenchido. */
+    @Column(name = "functional_id", length = 30)
+    private String functionalId;
+
+    /** Gravado via UserRepository.updateLastLoginAt (não altera updated_at). */
+    @Column(name = "last_login_at", insertable = false, updatable = false)
+    private Instant lastLoginAt;
 
     protected User() {
         // JPA
@@ -97,5 +112,25 @@ public class User extends BaseEntity {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public UUID getSchoolId() {
+        return schoolId;
+    }
+
+    public void setSchoolId(UUID schoolId) {
+        this.schoolId = schoolId;
+    }
+
+    public String getFunctionalId() {
+        return functionalId;
+    }
+
+    public void setFunctionalId(String functionalId) {
+        this.functionalId = Text.trimToNull(functionalId);
+    }
+
+    public Instant getLastLoginAt() {
+        return lastLoginAt;
     }
 }

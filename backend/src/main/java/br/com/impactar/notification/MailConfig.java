@@ -11,14 +11,14 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
-/** Monta o EmailService com os provedores configurados, na ordem de prioridade. */
+/** Monta o EmailDispatcher com os provedores configurados, na ordem de prioridade. */
 @Configuration
 public class MailConfig {
 
     private static final Logger log = LoggerFactory.getLogger(MailConfig.class);
 
     @Bean
-    EmailService emailService(MailProperties properties) {
+    EmailDispatcher emailDispatcher(MailProperties properties) {
         List<MailTransport> transports = new ArrayList<>();
 
         if (properties.brevo() != null && properties.brevo().isConfigured()) {
@@ -42,6 +42,6 @@ public class MailConfig {
             log.warn("Gmail SMTP sem credenciais (GMAIL_USERNAME/GMAIL_APP_PASSWORD): ignorado.");
         }
 
-        return new EmailService(transports);
+        return new EmailDispatcher(transports);
     }
 }

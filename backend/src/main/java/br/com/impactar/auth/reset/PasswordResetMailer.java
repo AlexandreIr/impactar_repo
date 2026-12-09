@@ -1,21 +1,17 @@
 package br.com.impactar.auth.reset;
 
+import br.com.impactar.notification.EmailKind;
 import br.com.impactar.notification.EmailService;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 
 /**
- * E-mail com o link de redefinição. Assíncrono: a resposta de "esqueci minha senha" leva o mesmo
- * tempo com ou sem conta cadastrada (não revela quais e-mails existem). Falhas vão só para o log.
+ * E-mail com o link de redefinição. Entra na fila com prioridade 1 (cota reservada), na mesma
+ * transação do token: sai em até ~30 s. O corpo (com o link) é apagado da fila após o envio.
  */
 @Component
 public class PasswordResetMailer {
-
-    private static final Logger log = LoggerFactory.getLogger(PasswordResetMailer.class);
 
     private final EmailService emailService;
 
@@ -23,7 +19,6 @@ public class PasswordResetMailer {
         this.emailService = emailService;
     }
 
-    @Async
     public void send(String to, String name, String resetLink, long validMinutes) {
         String html = """
                 <div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2937">
@@ -48,10 +43,6 @@ public class PasswordResetMailer {
                 Se você não pediu a redefinição, ignore este e-mail: sua senha continua a mesma.
                 """.formatted(name, validMinutes, resetLink);
 
-        try {
-            emailService.send(to, "Redefinição de senha — impactar", html, text);
-        } catch (RuntimeException ex) {
-            log.error("Falha ao enviar e-mail de redefinição de senha para {}", to, ex);
-        }
+        emailService.enqueue(EmailKind.PASSWORD_RESET, to, "Redefinição de senha — impactar", html, text);
     }
 }

@@ -6,10 +6,14 @@ import br.com.impactar.auth.dto.ChangePasswordRequest;
 import br.com.impactar.auth.dto.LoginRequest;
 import br.com.impactar.auth.dto.MeResponse;
 import br.com.impactar.auth.dto.UpdateProfileRequest;
+import br.com.impactar.auth.session.RefreshTokenService;
+import br.com.impactar.shared.ApiException;
 import br.com.impactar.user.User;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -21,11 +25,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * POST /api/auth/login            -> grava cookie + retorna usuário
- * POST /api/auth/logout           -> apaga cookie
+ * POST /api/auth/login            -> cookies de acesso (15 min) + refresh (7 dias) e retorna o usuário
+ * POST /api/auth/refresh          -> troca o refresh por um novo par de cookies (204); 401 limpa os cookies
+ * POST /api/auth/logout           -> revoga o refresh desta sessão e apaga os cookies
+ * POST /api/auth/logout-all       -> revoga todas as sessões do usuário e apaga os cookies
  * GET  /api/auth/me               -> usuário da sessão
- * POST /api/auth/change-password  -> troca senha + novo cookie (mcp=false)
- * PUT  /api/auth/profile          -> atualiza nome + novo cookie
+ * POST /api/auth/change-password  -> troca senha + novo JWT (mcp=false)
+ * PUT  /api/auth/profile          -> atualiza nome + novo JWT
  */
 @RestController
 @RequestMapping("/auth")
@@ -33,25 +39,57 @@ public class AuthController {
 
     private final AuthService authService;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
     private final AuthCookieFactory cookieFactory;
 
-    public AuthController(AuthService authService, JwtService jwtService, AuthCookieFactory cookieFactory) {
+    public AuthController(AuthService authService,
+                          JwtService jwtService,
+                          RefreshTokenService refreshTokenService,
+                          AuthCookieFactory cookieFactory) {
         this.authService = authService;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
         this.cookieFactory = cookieFactory;
     }
 
     @PostMapping("/login")
-    public ResponseEntity<MeResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<MeResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
         User user = authService.authenticate(request.email(), request.password());
-        return withSession(user);
+        String refresh = refreshTokenService.issue(user.getId(), userAgent(http));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookieFactory.access(jwtService.issue(user)).toString())
+                .header(HttpHeaders.SET_COOKIE, cookieFactory.refresh(refresh).toString())
+                .body(MeResponse.from(user));
+    }
+
+    /** Público: lê só o cookie de refresh. Chamado pelo axios (401) e pelo proxy.ts do Next. */
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refresh(HttpServletRequest http) {
+        try {
+            RefreshTokenService.Rotation rotation = refreshTokenService.rotate(
+                    cookieFactory.readRefresh(http).orElse(null), userAgent(http));
+            return ResponseEntity.noContent()
+                    .header(HttpHeaders.SET_COOKIE, cookieFactory.access(jwtService.issue(rotation.user())).toString())
+                    .header(HttpHeaders.SET_COOKIE, cookieFactory.refresh(rotation.refreshToken()).toString())
+                    .build();
+        } catch (ApiException ex) {
+            return ResponseEntity.status(ex.getStatus())
+                    .header(HttpHeaders.SET_COOKIE, cookieFactory.clearAccess().toString())
+                    .header(HttpHeaders.SET_COOKIE, cookieFactory.clearRefresh().toString())
+                    .body(ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage()));
+        }
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout() {
-        return ResponseEntity.noContent()
-                .header(HttpHeaders.SET_COOKIE, cookieFactory.clear().toString())
-                .build();
+    public ResponseEntity<Void> logout(HttpServletRequest http) {
+        refreshTokenService.revoke(cookieFactory.readRefresh(http).orElse(null));
+        return clearSession();
+    }
+
+    @PostMapping("/logout-all")
+    public ResponseEntity<Void> logoutAll(@AuthenticationPrincipal Jwt jwt) {
+        refreshTokenService.revokeAll(userId(jwt));
+        return clearSession();
     }
 
     @GetMapping("/me")
@@ -63,21 +101,31 @@ public class AuthController {
     public ResponseEntity<MeResponse> changePassword(@AuthenticationPrincipal Jwt jwt,
                                                      @Valid @RequestBody ChangePasswordRequest request) {
         User user = authService.changePassword(userId(jwt), request.currentPassword(), request.newPassword());
-        return withSession(user);
+        return withNewAccessToken(user);
     }
 
-    /** Atualiza o nome e renova o cookie (o nome também vai no JWT). */
+    /** Atualiza o nome e renova o JWT (o nome também vai no token). O refresh continua o mesmo. */
     @PutMapping("/profile")
     public ResponseEntity<MeResponse> updateProfile(@AuthenticationPrincipal Jwt jwt,
                                                     @Valid @RequestBody UpdateProfileRequest request) {
-        return withSession(authService.updateProfile(userId(jwt), request.name()));
+        return withNewAccessToken(authService.updateProfile(userId(jwt), request.name()));
     }
 
-    private ResponseEntity<MeResponse> withSession(User user) {
-        String token = jwtService.issue(user);
+    private ResponseEntity<MeResponse> withNewAccessToken(User user) {
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookieFactory.create(token).toString())
+                .header(HttpHeaders.SET_COOKIE, cookieFactory.access(jwtService.issue(user)).toString())
                 .body(MeResponse.from(user));
+    }
+
+    private ResponseEntity<Void> clearSession() {
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, cookieFactory.clearAccess().toString())
+                .header(HttpHeaders.SET_COOKIE, cookieFactory.clearRefresh().toString())
+                .build();
+    }
+
+    private static String userAgent(HttpServletRequest http) {
+        return http.getHeader(HttpHeaders.USER_AGENT);
     }
 
     private static UUID userId(Jwt jwt) {

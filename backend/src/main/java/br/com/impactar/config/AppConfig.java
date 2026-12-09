@@ -4,14 +4,14 @@ import java.time.Clock;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * @EnableAsync: envio de e-mail fora da requisição (usa o executor padrão do Spring Boot).
+ * @EnableScheduling: job da fila de e-mails (EmailOutboxProcessor).
  * Clock: hora atual injetável — testes controlam a expiração dos links.
  */
 @Configuration
-@EnableAsync
+@EnableScheduling
 public class AppConfig {
 
     @Bean
