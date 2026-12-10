@@ -77,6 +77,16 @@ function ProfileForm({ me, onSaved }: { me: Me; onSaved: (me: Me) => void }) {
         <Input id="email" value={me.email} readOnly disabled className="bg-muted" />
         <p className="text-xs text-muted-foreground">Para alterar o e-mail, fale com a administração.</p>
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="school">Escola</Label>
+          <Input id="school" value={me.schoolName ?? "Não vinculada"} readOnly disabled className="bg-muted" />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="directorate">Diretoria de ensino</Label>
+          <Input id="directorate" value={me.directorateName ?? "—"} readOnly disabled className="bg-muted" />
+        </div>
+      </div>
       <div className="flex justify-end">
         <Button type="submit" disabled={isSubmitting || !isDirty}>
           {isSubmitting ? "Salvando..." : "Salvar"}

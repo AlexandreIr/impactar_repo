@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -13,7 +14,13 @@ import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
 
+    /** Login e reset: já traz escola e diretoria (a resposta é montada fora da transação). */
+    @EntityGraph(attributePaths = {"school", "school.directorate"})
     Optional<User> findByEmail(String email);
+
+    /** Sessão (/auth/me, perfil): mesmo motivo do findByEmail. */
+    @EntityGraph(attributePaths = {"school", "school.directorate"})
+    Optional<User> findWithSchoolById(UUID id);
 
     boolean existsByEmail(String email);
 

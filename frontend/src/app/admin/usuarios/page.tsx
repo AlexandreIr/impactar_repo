@@ -114,6 +114,7 @@ export default function AdminUsersPage() {
               <TableRow>
                 <TableHead>Nome</TableHead>
                 <TableHead>E-mail</TableHead>
+                <TableHead>Escola</TableHead>
                 <TableHead>Perfil</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
@@ -122,7 +123,7 @@ export default function AdminUsersPage() {
             <TableBody>
               {!loading && users.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                  <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
                     Nenhum usuário encontrado.
                   </TableCell>
                 </TableRow>
@@ -131,6 +132,7 @@ export default function AdminUsersPage() {
                 <TableRow key={user.id} className={loading ? "opacity-60" : undefined}>
                   <TableCell className="font-medium">{user.name}</TableCell>
                   <TableCell>{user.email}</TableCell>
+                  <TableCell className="text-muted-foreground">{user.schoolName ?? "—"}</TableCell>
                   <TableCell>{ROLE_LABELS[user.role]}</TableCell>
                   <TableCell>
                     <StatusBadge user={user} />

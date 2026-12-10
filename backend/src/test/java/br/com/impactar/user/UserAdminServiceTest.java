@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import br.com.impactar.auth.TemporaryPasswordGenerator;
+import br.com.impactar.auth.session.RefreshTokenService;
 import br.com.impactar.notification.CredentialsMailer;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.user.Role;
@@ -35,8 +36,9 @@ class UserAdminServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
     private final CredentialsMailer credentialsMailer = mock(CredentialsMailer.class);
+    private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
     private final UserAdminService service = new UserAdminService(
-            userRepository, passwordEncoder, new TemporaryPasswordGenerator(), credentialsMailer);
+            userRepository, passwordEncoder, new TemporaryPasswordGenerator(), credentialsMailer, refreshTokenService);
 
     @Test
     void createSavesUserWithUnusablePasswordAndQueuesWelcome() {
@@ -73,6 +75,7 @@ class UserAdminServiceTest {
         assertTrue(user.isMustChangePassword());
         assertFalse(passwordEncoder.matches("Definitiva@123", user.getPasswordHash()));
         verify(credentialsMailer).queueAccessReset(user);
+        verify(refreshTokenService).revokeAll(user.getId());
     }
 
     @Test
@@ -83,6 +86,7 @@ class UserAdminServiceTest {
 
         assertThrows(ApiException.class, () -> service.resetPassword(UUID.randomUUID()));
         verify(credentialsMailer, never()).queueAccessReset(any());
+        verify(refreshTokenService, never()).revokeAll(any());
     }
 
     @Test
@@ -98,5 +102,30 @@ class UserAdminServiceTest {
                 () -> service.update(adminId, new UpdateUserRequest("Admin", Role.STUDENT, true), adminId));
         assertTrue(admin.isActive());
         assertEquals(Role.ADMIN, admin.getRole());
+    }
+
+    @Test
+    void deactivationRevokesAllSessions() {
+        UUID userId = UUID.randomUUID();
+        User user = new User("Ana", "ana@sp.gov.br", "hash", Role.STUDENT);
+        ReflectionTestUtils.setField(user, "id", userId);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.update(userId, new UpdateUserRequest("Ana", Role.STUDENT, false), UUID.randomUUID());
+
+        assertFalse(user.isActive());
+        verify(refreshTokenService).revokeAll(userId);
+    }
+
+    @Test
+    void updateWithoutDeactivationKeepsSessions() {
+        UUID userId = UUID.randomUUID();
+        User user = new User("Ana", "ana@sp.gov.br", "hash", Role.STUDENT);
+        ReflectionTestUtils.setField(user, "id", userId);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.update(userId, new UpdateUserRequest("Ana Souza", Role.INSTRUCTOR, true), UUID.randomUUID());
+
+        verify(refreshTokenService, never()).revokeAll(any());
     }
 }

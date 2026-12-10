@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /api/auth/logout           -> revoga o refresh desta sessão e apaga os cookies
  * POST /api/auth/logout-all       -> revoga todas as sessões do usuário e apaga os cookies
  * GET  /api/auth/me               -> usuário da sessão
- * POST /api/auth/change-password  -> troca senha + novo JWT (mcp=false)
+ * POST /api/auth/change-password  -> troca senha + novo JWT (mcp=false); derruba as outras sessões
  * PUT  /api/auth/profile          -> atualiza nome + novo JWT
  */
 @RestController
@@ -99,8 +99,10 @@ public class AuthController {
 
     @PostMapping("/change-password")
     public ResponseEntity<MeResponse> changePassword(@AuthenticationPrincipal Jwt jwt,
-                                                     @Valid @RequestBody ChangePasswordRequest request) {
-        User user = authService.changePassword(userId(jwt), request.currentPassword(), request.newPassword());
+                                                     @Valid @RequestBody ChangePasswordRequest request,
+                                                     HttpServletRequest http) {
+        User user = authService.changePassword(userId(jwt), request.currentPassword(), request.newPassword(),
+                cookieFactory.readRefresh(http).orElse(null));
         return withNewAccessToken(user);
     }
 

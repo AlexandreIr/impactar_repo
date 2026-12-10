@@ -2,14 +2,17 @@ package br.com.impactar.user;
 
 import java.time.Instant;
 import java.util.Locale;
-import java.util.UUID;
 
+import br.com.impactar.organization.School;
 import br.com.impactar.shared.BaseEntity;
 import br.com.impactar.shared.Text;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
@@ -35,9 +38,13 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     private boolean active = true;
 
-    /** Escola (opcional até a carga dos dados). Referência por id: não carrega a escola a cada login. */
-    @Column(name = "school_id")
-    private UUID schoolId;
+    /**
+     * Escola (opcional até a carga dos dados). LAZY: telas que exibem o nome
+     * carregam via @EntityGraph (UserRepository) ou dentro da transação.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "school_id")
+    private School school;
 
     /** Registro funcional (RS/RG funcional da SEDUC). Único quando preenchido. */
     @Column(name = "functional_id", length = 30)
@@ -114,12 +121,22 @@ public class User extends BaseEntity {
         this.active = active;
     }
 
-    public UUID getSchoolId() {
-        return schoolId;
+    public School getSchool() {
+        return school;
     }
 
-    public void setSchoolId(UUID schoolId) {
-        this.schoolId = schoolId;
+    public void setSchool(School school) {
+        this.school = school;
+    }
+
+    /** Nome da escola ou null. Exige a escola carregada (transação aberta ou @EntityGraph). */
+    public String getSchoolName() {
+        return school == null ? null : school.getName();
+    }
+
+    /** Nome da diretoria de ensino ou null. */
+    public String getDirectorateName() {
+        return school == null ? null : school.getDirectorate().getName();
     }
 
     public String getFunctionalId() {

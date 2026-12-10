@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
 
+import br.com.impactar.auth.session.RefreshTokenService;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.user.User;
 import br.com.impactar.user.UserRepository;
@@ -20,14 +21,19 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RefreshTokenService refreshTokenService;
     private final Clock clock;
 
     /** Hash fictício: e-mail inexistente leva o mesmo tempo que senha errada (evita enumeração). */
     private final String dummyHash;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, Clock clock) {
+    public AuthService(UserRepository userRepository,
+                       PasswordEncoder passwordEncoder,
+                       RefreshTokenService refreshTokenService,
+                       Clock clock) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.refreshTokenService = refreshTokenService;
         this.clock = clock;
         this.dummyHash = passwordEncoder.encode("impactar-timing-dummy-password");
     }
@@ -51,13 +57,17 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public User getActiveUser(UUID userId) {
-        return userRepository.findById(userId)
+        return userRepository.findWithSchoolById(userId)
                 .filter(User::isActive)
                 .orElseThrow(() -> ApiException.unauthorized(INVALID_SESSION));
     }
 
+    /**
+     * Troca feita pelo próprio usuário. Derruba as outras sessões e mantém a atual
+     * (identificada pelo refresh do cookie; sem ele, derruba todas).
+     */
     @Transactional
-    public User changePassword(UUID userId, String currentPassword, String newPassword) {
+    public User changePassword(UUID userId, String currentPassword, String newPassword, String currentRefreshToken) {
         User user = getActiveUser(userId);
 
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
@@ -68,6 +78,7 @@ public class AuthService {
         }
 
         user.changePassword(passwordEncoder.encode(newPassword));
+        refreshTokenService.revokeAllExcept(user.getId(), currentRefreshToken);
         return user;
     }
 

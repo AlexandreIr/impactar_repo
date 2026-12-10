@@ -10,7 +10,9 @@ public record MeResponse(
         String name,
         String email,
         Role role,
-        boolean mustChangePassword
+        boolean mustChangePassword,
+        String schoolName,
+        String directorateName
 ) {
 
     public static MeResponse from(User user) {
@@ -19,6 +21,8 @@ public record MeResponse(
                 user.getName(),
                 user.getEmail(),
                 user.getRole(),
-                user.isMustChangePassword());
+                user.isMustChangePassword(),
+                user.getSchoolName(),
+                user.getDirectorateName());
     }
 }

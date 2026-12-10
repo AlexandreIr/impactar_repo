@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 
+import br.com.impactar.auth.session.RefreshTokenService;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.user.User;
 import br.com.impactar.user.UserRepository;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
  * - Link de uso único, válido por app.password-reset.expiration (10 min).
  * - Novo pedido invalida links anteriores; pedidos repetidos em menos de 60 s são ignorados.
  * - Só o hash do token fica no banco.
+ * - Senha redefinida: todas as sessões abertas são revogadas (S1-03).
  */
 @Service
 public class PasswordResetService {
@@ -32,6 +34,7 @@ public class PasswordResetService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetMailer mailer;
+    private final RefreshTokenService refreshTokenService;
     private final Clock clock;
     private final Duration expiration;
     private final String resetBaseUrl;
@@ -40,6 +43,7 @@ public class PasswordResetService {
                                 UserRepository userRepository,
                                 PasswordEncoder passwordEncoder,
                                 PasswordResetMailer mailer,
+                                RefreshTokenService refreshTokenService,
                                 Clock clock,
                                 @Value("${app.password-reset.expiration:10m}") Duration expiration,
                                 @Value("${app.frontend-url}") String frontendUrl) {
@@ -47,6 +51,7 @@ public class PasswordResetService {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.mailer = mailer;
+        this.refreshTokenService = refreshTokenService;
         this.clock = clock;
         this.expiration = expiration;
         this.resetBaseUrl = frontendUrl.replaceAll("/+$", "") + "/redefinir-senha?token=";
@@ -91,6 +96,7 @@ public class PasswordResetService {
 
         user.changePassword(passwordEncoder.encode(newPassword));
         tokenRepository.findByUserIdAndUsedAtIsNull(user.getId()).forEach(other -> other.markUsed(now));
+        refreshTokenService.revokeAll(user.getId());
     }
 
     private PasswordResetToken findUsableToken(String rawToken, Instant now) {

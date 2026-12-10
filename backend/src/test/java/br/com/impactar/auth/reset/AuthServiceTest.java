@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import br.com.impactar.auth.AuthService;
+import br.com.impactar.auth.session.RefreshTokenService;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.user.Role;
 import br.com.impactar.user.User;
@@ -38,7 +39,8 @@ class AuthServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-    private final AuthService authService = new AuthService(userRepository, passwordEncoder, clock);
+    private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
+    private final AuthService authService = new AuthService(userRepository, passwordEncoder, refreshTokenService, clock);
 
     private User newUser(boolean active) {
         User user = new User("Maria", EMAIL, passwordEncoder.encode(PASSWORD), Role.STUDENT);
@@ -101,29 +103,31 @@ class AuthServiceTest {
     @Test
     void changePasswordUpdatesHashAndClearsFlag() {
         User user = newUser(true);
-        when(userRepository.findById(any())).thenReturn(Optional.of(user));
+        when(userRepository.findWithSchoolById(any())).thenReturn(Optional.of(user));
         assertTrue(user.isMustChangePassword());
 
-        authService.changePassword(UUID.randomUUID(), PASSWORD, "NovaSenha@456");
+        authService.changePassword(UUID.randomUUID(), PASSWORD, "NovaSenha@456", "refresh-atual");
 
         assertTrue(passwordEncoder.matches("NovaSenha@456", user.getPasswordHash()));
         assertFalse(user.isMustChangePassword());
+        verify(refreshTokenService).revokeAllExcept(user.getId(), "refresh-atual");
     }
 
     @Test
     void changePasswordRejectsWrongCurrentPassword() {
-        when(userRepository.findById(any())).thenReturn(Optional.of(newUser(true)));
+        when(userRepository.findWithSchoolById(any())).thenReturn(Optional.of(newUser(true)));
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> authService.changePassword(UUID.randomUUID(), "errada", "NovaSenha@456"));
+                () -> authService.changePassword(UUID.randomUUID(), "errada", "NovaSenha@456", "refresh-atual"));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+        verify(refreshTokenService, never()).revokeAllExcept(any(), any());
     }
 
     @Test
     void changePasswordRejectsSamePassword() {
-        when(userRepository.findById(any())).thenReturn(Optional.of(newUser(true)));
+        when(userRepository.findWithSchoolById(any())).thenReturn(Optional.of(newUser(true)));
 
         assertThrows(ApiException.class,
-                () -> authService.changePassword(UUID.randomUUID(), PASSWORD, PASSWORD));
+                () -> authService.changePassword(UUID.randomUUID(), PASSWORD, PASSWORD, null));
     }
 }
