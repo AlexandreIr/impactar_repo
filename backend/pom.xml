@@ -118,6 +118,18 @@
 			<scope>test</scope>
 		</dependency>
 
+		<!-- Observabilidade (S1-05): erros no Sentry (DSN vazio = desligado) + logs ERROR do Logback -->
+		<dependency>
+			<groupId>io.sentry</groupId>
+			<artifactId>sentry-spring-boot-4</artifactId>
+			<version>8.68.0</version>
+		</dependency>
+		<dependency>
+			<groupId>io.sentry</groupId>
+			<artifactId>sentry-logback</artifactId>
+			<version>8.68.0</version>
+		</dependency>
+
 		<!-- Rate limiting (S1-08): token bucket em memória; na AWS com várias instâncias, trocar por Redis -->
 		<dependency>
 			<groupId>com.bucket4j</groupId>

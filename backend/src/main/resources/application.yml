@@ -82,3 +82,26 @@ app:
       username: ${GMAIL_USERNAME:}
       password: ${GMAIL_APP_PASSWORD:}
       from: ${GMAIL_USERNAME:}
+
+# ---------------------------------------------------------------------
+# Observabilidade (S1-05)
+# ---------------------------------------------------------------------
+logging:
+  pattern:
+    # ID de correlação em todas as linhas (RequestIdFilter); "-" fora de requisições (jobs)
+    level: "%5p [%X{requestId:--}]"
+
+sentry:
+  dsn: ${SENTRY_DSN:}                          # vazio = Sentry desligado (dev)
+  environment: ${SENTRY_ENVIRONMENT:local}     # homologacao | producao
+  release: ${SENTRY_RELEASE:}
+  traces-sample-rate: 0.0                      # só erros (cota do plano free)
+  # LGPD: sem IP, cookies, headers de usuário nem corpo das requisições
+  send-default-pii: false
+  data-collection:
+    user-info: false
+  max-request-body-size: none
+  logging:
+    minimum-event-level: error                 # log.error vira evento no Sentry
+    minimum-breadcrumb-level: info
+
