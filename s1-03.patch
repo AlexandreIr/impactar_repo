@@ -1,0 +1,372 @@
+diff --git a/backend/src/main/java/br/com/impactar/auth/AuthController.java b/backend/src/main/java/br/com/impactar/auth/AuthController.java
+index 4adf3fb..868c300 100644
+--- a/backend/src/main/java/br/com/impactar/auth/AuthController.java
++++ b/backend/src/main/java/br/com/impactar/auth/AuthController.java
+@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
+  * POST /api/auth/logout           -> revoga o refresh desta sessão e apaga os cookies
+  * POST /api/auth/logout-all       -> revoga todas as sessões do usuário e apaga os cookies
+  * GET  /api/auth/me               -> usuário da sessão
+- * POST /api/auth/change-password  -> troca senha + novo JWT (mcp=false)
++ * POST /api/auth/change-password  -> troca senha + novo JWT (mcp=false); derruba as outras sessões
+  * PUT  /api/auth/profile          -> atualiza nome + novo JWT
+  */
+ @RestController
+@@ -99,8 +99,10 @@ public class AuthController {
+ 
+     @PostMapping("/change-password")
+     public ResponseEntity<MeResponse> changePassword(@AuthenticationPrincipal Jwt jwt,
+-                                                     @Valid @RequestBody ChangePasswordRequest request) {
+-        User user = authService.changePassword(userId(jwt), request.currentPassword(), request.newPassword());
++                                                     @Valid @RequestBody ChangePasswordRequest request,
++                                                     HttpServletRequest http) {
++        User user = authService.changePassword(userId(jwt), request.currentPassword(), request.newPassword(),
++                cookieFactory.readRefresh(http).orElse(null));
+         return withNewAccessToken(user);
+     }
+ 
+diff --git a/backend/src/main/java/br/com/impactar/auth/AuthService.java b/backend/src/main/java/br/com/impactar/auth/AuthService.java
+index ebedb8f..524c320 100644
+--- a/backend/src/main/java/br/com/impactar/auth/AuthService.java
++++ b/backend/src/main/java/br/com/impactar/auth/AuthService.java
+@@ -4,6 +4,7 @@ import java.time.Clock;
+ import java.util.Optional;
+ import java.util.UUID;
+ 
++import br.com.impactar.auth.session.RefreshTokenService;
+ import br.com.impactar.shared.ApiException;
+ import br.com.impactar.user.User;
+ import br.com.impactar.user.UserRepository;
+@@ -20,14 +21,19 @@ public class AuthService {
+ 
+     private final UserRepository userRepository;
+     private final PasswordEncoder passwordEncoder;
++    private final RefreshTokenService refreshTokenService;
+     private final Clock clock;
+ 
+     /** Hash fictício: e-mail inexistente leva o mesmo tempo que senha errada (evita enumeração). */
+     private final String dummyHash;
+ 
+-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, Clock clock) {
++    public AuthService(UserRepository userRepository,
++                       PasswordEncoder passwordEncoder,
++                       RefreshTokenService refreshTokenService,
++                       Clock clock) {
+         this.userRepository = userRepository;
+         this.passwordEncoder = passwordEncoder;
++        this.refreshTokenService = refreshTokenService;
+         this.clock = clock;
+         this.dummyHash = passwordEncoder.encode("impactar-timing-dummy-password");
+     }
+@@ -56,8 +62,12 @@ public class AuthService {
+                 .orElseThrow(() -> ApiException.unauthorized(INVALID_SESSION));
+     }
+ 
++    /**
++     * Troca feita pelo próprio usuário. Derruba as outras sessões e mantém a atual
++     * (identificada pelo refresh do cookie; sem ele, derruba todas).
++     */
+     @Transactional
+-    public User changePassword(UUID userId, String currentPassword, String newPassword) {
++    public User changePassword(UUID userId, String currentPassword, String newPassword, String currentRefreshToken) {
+         User user = getActiveUser(userId);
+ 
+         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+@@ -68,6 +78,7 @@ public class AuthService {
+         }
+ 
+         user.changePassword(passwordEncoder.encode(newPassword));
++        refreshTokenService.revokeAllExcept(user.getId(), currentRefreshToken);
+         return user;
+     }
+ 
+diff --git a/backend/src/main/java/br/com/impactar/auth/reset/PasswordResetService.java b/backend/src/main/java/br/com/impactar/auth/reset/PasswordResetService.java
+index f5edaec..5d90b35 100644
+--- a/backend/src/main/java/br/com/impactar/auth/reset/PasswordResetService.java
++++ b/backend/src/main/java/br/com/impactar/auth/reset/PasswordResetService.java
+@@ -5,6 +5,7 @@ import java.time.Duration;
+ import java.time.Instant;
+ import java.util.Optional;
+ 
++import br.com.impactar.auth.session.RefreshTokenService;
+ import br.com.impactar.shared.ApiException;
+ import br.com.impactar.user.User;
+ import br.com.impactar.user.UserRepository;
+@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
+  * - Link de uso único, válido por app.password-reset.expiration (10 min).
+  * - Novo pedido invalida links anteriores; pedidos repetidos em menos de 60 s são ignorados.
+  * - Só o hash do token fica no banco.
++ * - Senha redefinida: todas as sessões abertas são revogadas (S1-03).
+  */
+ @Service
+ public class PasswordResetService {
+@@ -32,6 +34,7 @@ public class PasswordResetService {
+     private final UserRepository userRepository;
+     private final PasswordEncoder passwordEncoder;
+     private final PasswordResetMailer mailer;
++    private final RefreshTokenService refreshTokenService;
+     private final Clock clock;
+     private final Duration expiration;
+     private final String resetBaseUrl;
+@@ -40,6 +43,7 @@ public class PasswordResetService {
+                                 UserRepository userRepository,
+                                 PasswordEncoder passwordEncoder,
+                                 PasswordResetMailer mailer,
++                                RefreshTokenService refreshTokenService,
+                                 Clock clock,
+                                 @Value("${app.password-reset.expiration:10m}") Duration expiration,
+                                 @Value("${app.frontend-url}") String frontendUrl) {
+@@ -47,6 +51,7 @@ public class PasswordResetService {
+         this.userRepository = userRepository;
+         this.passwordEncoder = passwordEncoder;
+         this.mailer = mailer;
++        this.refreshTokenService = refreshTokenService;
+         this.clock = clock;
+         this.expiration = expiration;
+         this.resetBaseUrl = frontendUrl.replaceAll("/+$", "") + "/redefinir-senha?token=";
+@@ -91,6 +96,7 @@ public class PasswordResetService {
+ 
+         user.changePassword(passwordEncoder.encode(newPassword));
+         tokenRepository.findByUserIdAndUsedAtIsNull(user.getId()).forEach(other -> other.markUsed(now));
++        refreshTokenService.revokeAll(user.getId());
+     }
+ 
+     private PasswordResetToken findUsableToken(String rawToken, Instant now) {
+diff --git a/backend/src/main/java/br/com/impactar/user/UserAdminService.java b/backend/src/main/java/br/com/impactar/user/UserAdminService.java
+index 4bbcb2a..e006e62 100644
+--- a/backend/src/main/java/br/com/impactar/user/UserAdminService.java
++++ b/backend/src/main/java/br/com/impactar/user/UserAdminService.java
+@@ -4,6 +4,7 @@ import java.util.Locale;
+ import java.util.UUID;
+ 
+ import br.com.impactar.auth.TemporaryPasswordGenerator;
++import br.com.impactar.auth.session.RefreshTokenService;
+ import br.com.impactar.notification.CredentialsMailer;
+ import br.com.impactar.shared.ApiException;
+ import br.com.impactar.shared.PageResponse;
+@@ -20,10 +21,10 @@ import org.springframework.stereotype.Service;
+ import org.springframework.transaction.annotation.Transactional;
+ 
+ /**
+- * Gestão de usuários pela administração.
++ * Gestão de usuários pelo admin.
+  *
+- * Criação e reenvio de acesso enviam o e-mail DENTRO da transação:
+- * se o envio falhar nos dois provedores, nada é gravado e o admin vê o erro.
++ * E-mails de acesso entram na fila (S1-09): criar ou reenviar acesso não falha por causa do e-mail.
++ * Eventos de segurança derrubam as sessões abertas (S1-03): desativação e reenvio de acesso.
+  */
+ @Service
+ public class UserAdminService {
+@@ -34,15 +35,18 @@ public class UserAdminService {
+     private final PasswordEncoder passwordEncoder;
+     private final TemporaryPasswordGenerator passwordGenerator;
+     private final CredentialsMailer credentialsMailer;
++    private final RefreshTokenService refreshTokenService;
+ 
+     public UserAdminService(UserRepository userRepository,
+                             PasswordEncoder passwordEncoder,
+                             TemporaryPasswordGenerator passwordGenerator,
+-                            CredentialsMailer credentialsMailer) {
++                            CredentialsMailer credentialsMailer,
++                            RefreshTokenService refreshTokenService) {
+         this.userRepository = userRepository;
+         this.passwordEncoder = passwordEncoder;
+         this.passwordGenerator = passwordGenerator;
+         this.credentialsMailer = credentialsMailer;
++        this.refreshTokenService = refreshTokenService;
+     }
+ 
+     @Transactional(readOnly = true)
+@@ -88,9 +92,16 @@ public class UserAdminService {
+             }
+         }
+ 
++        boolean deactivated = user.isActive() && !request.active();
++
+         user.setName(request.name().trim());
+         user.setRole(request.role());
+         user.setActive(request.active());
++
++        // Desativado: nenhuma sessão é renovada (o JWT atual vale por até 15 min)
++        if (deactivated) {
++            refreshTokenService.revokeAll(user.getId());
++        }
+         return UserResponse.from(user);
+     }
+ 
+@@ -103,6 +114,7 @@ public class UserAdminService {
+ 
+         // A senha atual deixa de valer agora; a nova provisória chega por e-mail
+         user.resetPassword(unusablePasswordHash());
++        refreshTokenService.revokeAll(user.getId());
+         credentialsMailer.queueAccessReset(user);
+     }
+ 
+diff --git a/backend/src/test/java/br/com/impactar/auth/reset/AuthServiceTest.java b/backend/src/test/java/br/com/impactar/auth/reset/AuthServiceTest.java
+index fbecfaa..1213e40 100644
+--- a/backend/src/test/java/br/com/impactar/auth/reset/AuthServiceTest.java
++++ b/backend/src/test/java/br/com/impactar/auth/reset/AuthServiceTest.java
+@@ -18,6 +18,7 @@ import java.util.Optional;
+ import java.util.UUID;
+ 
+ import br.com.impactar.auth.AuthService;
++import br.com.impactar.auth.session.RefreshTokenService;
+ import br.com.impactar.shared.ApiException;
+ import br.com.impactar.user.Role;
+ import br.com.impactar.user.User;
+@@ -38,7 +39,8 @@ class AuthServiceTest {
+     private final UserRepository userRepository = mock(UserRepository.class);
+     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+-    private final AuthService authService = new AuthService(userRepository, passwordEncoder, clock);
++    private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
++    private final AuthService authService = new AuthService(userRepository, passwordEncoder, refreshTokenService, clock);
+ 
+     private User newUser(boolean active) {
+         User user = new User("Maria", EMAIL, passwordEncoder.encode(PASSWORD), Role.STUDENT);
+@@ -104,10 +106,11 @@ class AuthServiceTest {
+         when(userRepository.findWithSchoolById(any())).thenReturn(Optional.of(user));
+         assertTrue(user.isMustChangePassword());
+ 
+-        authService.changePassword(UUID.randomUUID(), PASSWORD, "NovaSenha@456");
++        authService.changePassword(UUID.randomUUID(), PASSWORD, "NovaSenha@456", "refresh-atual");
+ 
+         assertTrue(passwordEncoder.matches("NovaSenha@456", user.getPasswordHash()));
+         assertFalse(user.isMustChangePassword());
++        verify(refreshTokenService).revokeAllExcept(user.getId(), "refresh-atual");
+     }
+ 
+     @Test
+@@ -115,8 +118,9 @@ class AuthServiceTest {
+         when(userRepository.findWithSchoolById(any())).thenReturn(Optional.of(newUser(true)));
+ 
+         ApiException ex = assertThrows(ApiException.class,
+-                () -> authService.changePassword(UUID.randomUUID(), "errada", "NovaSenha@456"));
++                () -> authService.changePassword(UUID.randomUUID(), "errada", "NovaSenha@456", "refresh-atual"));
+         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
++        verify(refreshTokenService, never()).revokeAllExcept(any(), any());
+     }
+ 
+     @Test
+@@ -124,6 +128,6 @@ class AuthServiceTest {
+         when(userRepository.findWithSchoolById(any())).thenReturn(Optional.of(newUser(true)));
+ 
+         assertThrows(ApiException.class,
+-                () -> authService.changePassword(UUID.randomUUID(), PASSWORD, PASSWORD));
++                () -> authService.changePassword(UUID.randomUUID(), PASSWORD, PASSWORD, null));
+     }
+ }
+diff --git a/backend/src/test/java/br/com/impactar/auth/reset/PasswordResetServiceTest.java b/backend/src/test/java/br/com/impactar/auth/reset/PasswordResetServiceTest.java
+index 5e502c2..23f797e 100644
+--- a/backend/src/test/java/br/com/impactar/auth/reset/PasswordResetServiceTest.java
++++ b/backend/src/test/java/br/com/impactar/auth/reset/PasswordResetServiceTest.java
+@@ -23,6 +23,7 @@ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
+ 
++import br.com.impactar.auth.session.RefreshTokenService;
+ import br.com.impactar.shared.ApiException;
+ import br.com.impactar.user.Role;
+ import br.com.impactar.user.User;
+@@ -44,6 +45,7 @@ class PasswordResetServiceTest {
+     private final PasswordResetTokenRepository tokenRepository = mock(PasswordResetTokenRepository.class);
+     private final UserRepository userRepository = mock(UserRepository.class);
+     private final PasswordResetMailer mailer = mock(PasswordResetMailer.class);
++    private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
+     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+ 
+     private User user;
+@@ -58,7 +60,7 @@ class PasswordResetServiceTest {
+     }
+ 
+     private PasswordResetService serviceAt(Instant now) {
+-        return new PasswordResetService(tokenRepository, userRepository, passwordEncoder, mailer,
++        return new PasswordResetService(tokenRepository, userRepository, passwordEncoder, mailer, refreshTokenService,
+                 Clock.fixed(now, ZoneOffset.UTC), Duration.ofMinutes(10), "https://impactar.com.br/");
+     }
+ 
+@@ -123,6 +125,7 @@ class PasswordResetServiceTest {
+         assertTrue(passwordEncoder.matches("NovaSenha@456", user.getPasswordHash()));
+         assertFalse(user.isMustChangePassword());
+         assertNotNull(token.getUsedAt());
++        verify(refreshTokenService).revokeAll(user.getId());
+     }
+ 
+     @Test
+@@ -135,6 +138,7 @@ class PasswordResetServiceTest {
+ 
+         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+         assertTrue(passwordEncoder.matches("Antiga@123", user.getPasswordHash()));
++        verify(refreshTokenService, never()).revokeAll(any());
+     }
+ 
+     @Test
+diff --git a/backend/src/test/java/br/com/impactar/user/UserAdminServiceTest.java b/backend/src/test/java/br/com/impactar/user/UserAdminServiceTest.java
+index b2a9c8d..bc8d751 100644
+--- a/backend/src/test/java/br/com/impactar/user/UserAdminServiceTest.java
++++ b/backend/src/test/java/br/com/impactar/user/UserAdminServiceTest.java
+@@ -14,6 +14,7 @@ import java.util.Optional;
+ import java.util.UUID;
+ 
+ import br.com.impactar.auth.TemporaryPasswordGenerator;
++import br.com.impactar.auth.session.RefreshTokenService;
+ import br.com.impactar.notification.CredentialsMailer;
+ import br.com.impactar.shared.ApiException;
+ import br.com.impactar.user.Role;
+@@ -35,8 +36,9 @@ class UserAdminServiceTest {
+     private final UserRepository userRepository = mock(UserRepository.class);
+     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+     private final CredentialsMailer credentialsMailer = mock(CredentialsMailer.class);
++    private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
+     private final UserAdminService service = new UserAdminService(
+-            userRepository, passwordEncoder, new TemporaryPasswordGenerator(), credentialsMailer);
++            userRepository, passwordEncoder, new TemporaryPasswordGenerator(), credentialsMailer, refreshTokenService);
+ 
+     @Test
+     void createSavesUserWithUnusablePasswordAndQueuesWelcome() {
+@@ -73,6 +75,7 @@ class UserAdminServiceTest {
+         assertTrue(user.isMustChangePassword());
+         assertFalse(passwordEncoder.matches("Definitiva@123", user.getPasswordHash()));
+         verify(credentialsMailer).queueAccessReset(user);
++        verify(refreshTokenService).revokeAll(user.getId());
+     }
+ 
+     @Test
+@@ -83,6 +86,7 @@ class UserAdminServiceTest {
+ 
+         assertThrows(ApiException.class, () -> service.resetPassword(UUID.randomUUID()));
+         verify(credentialsMailer, never()).queueAccessReset(any());
++        verify(refreshTokenService, never()).revokeAll(any());
+     }
+ 
+     @Test
+@@ -99,4 +103,29 @@ class UserAdminServiceTest {
+         assertTrue(admin.isActive());
+         assertEquals(Role.ADMIN, admin.getRole());
+     }
++
++    @Test
++    void deactivationRevokesAllSessions() {
++        UUID userId = UUID.randomUUID();
++        User user = new User("Ana", "ana@sp.gov.br", "hash", Role.STUDENT);
++        ReflectionTestUtils.setField(user, "id", userId);
++        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
++
++        service.update(userId, new UpdateUserRequest("Ana", Role.STUDENT, false), UUID.randomUUID());
++
++        assertFalse(user.isActive());
++        verify(refreshTokenService).revokeAll(userId);
++    }
++
++    @Test
++    void updateWithoutDeactivationKeepsSessions() {
++        UUID userId = UUID.randomUUID();
++        User user = new User("Ana", "ana@sp.gov.br", "hash", Role.STUDENT);
++        ReflectionTestUtils.setField(user, "id", userId);
++        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
++
++        service.update(userId, new UpdateUserRequest("Ana Souza", Role.INSTRUCTOR, true), UUID.randomUUID());
++
++        verify(refreshTokenService, never()).revokeAll(any());
++    }
+ }

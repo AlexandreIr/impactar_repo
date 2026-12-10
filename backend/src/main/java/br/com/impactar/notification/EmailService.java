@@ -1,53 +1,53 @@
 package br.com.impactar.notification;
 
-import java.util.List;
+import java.time.Clock;
+import java.util.Collection;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Envio de e-mail com fallback: tenta cada provedor na ordem (Brevo API -> Gmail SMTP)
- * até um funcionar. Criado em MailConfig com os provedores que têm credenciais.
+ * Porta de entrada para e-mails: só enfileira em email_outbox.
+ * Participa da transação de quem chama: o e-mail só entra na fila se a operação for confirmada.
+ * O envio é feito pelo {@link EmailOutboxProcessor}.
  */
+@Service
 public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
 
-    /** Arquivo anexado ao e-mail (ex.: certificado em PDF). */
-    public record Attachment(String fileName, byte[] content, String contentType) {
+    private final EmailOutboxRepository repository;
+    private final Clock clock;
+
+    public EmailService(EmailOutboxRepository repository, Clock clock) {
+        this.repository = repository;
+        this.clock = clock;
     }
 
-    private final List<MailTransport> transports;
-
-    public EmailService(List<MailTransport> transports) {
-        this.transports = List.copyOf(transports);
-        if (this.transports.isEmpty()) {
-            log.warn("Nenhum provedor de e-mail configurado: e-mails não serão enviados.");
-        } else {
-            log.info("Provedores de e-mail, em ordem: {}",
-                    this.transports.stream().map(MailTransport::name).toList());
-        }
+    /** E-mail com corpo pronto. */
+    @Transactional
+    public UUID enqueue(EmailKind kind, String to, String subject, String html, String text) {
+        return save(EmailOutbox.stored(kind, to, subject, html, text, clock.instant()));
     }
 
-    public void send(String to, String subject, String html, String text) {
-        send(to, subject, html, text, null);
+    /** E-mail montado no envio por um EmailContentProvider a partir de refId. */
+    @Transactional
+    public UUID enqueueGenerated(EmailKind kind, String to, String subject, UUID refId) {
+        return save(EmailOutbox.generated(kind, to, subject, refId, clock.instant()));
     }
 
-    public void send(String to, String subject, String html, String text, Attachment attachment) {
-        OutgoingEmail email = new OutgoingEmail(to, subject, html, text, attachment);
-        RuntimeException lastError = null;
+    /** Cancela e-mails ainda pendentes desses tipos para refId. */
+    @Transactional
+    public int cancelPending(UUID refId, Collection<EmailKind> kinds, String reason) {
+        return repository.cancelPending(refId, kinds, reason);
+    }
 
-        for (MailTransport transport : transports) {
-            try {
-                transport.send(email);
-                log.info("E-mail '{}' enviado para {} via {}", subject, to, transport.name());
-                return;
-            } catch (RuntimeException ex) {
-                lastError = ex;
-                log.warn("Falha ao enviar e-mail via {}: {}", transport.name(), ex.getMessage());
-            }
-        }
-
-        throw new EmailDeliveryException("Não foi possível enviar e-mail para " + to, lastError);
+    private UUID save(EmailOutbox email) {
+        UUID id = repository.save(email).getId();
+        log.info("E-mail {} enfileirado (id={}, prioridade={})", email.getKind(), id, email.getPriority());
+        return id;
     }
 }

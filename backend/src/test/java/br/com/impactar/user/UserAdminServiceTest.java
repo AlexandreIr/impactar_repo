@@ -5,9 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -18,7 +15,6 @@ import java.util.UUID;
 
 import br.com.impactar.auth.TemporaryPasswordGenerator;
 import br.com.impactar.notification.CredentialsMailer;
-import br.com.impactar.notification.EmailDeliveryException;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.user.Role;
 import br.com.impactar.user.User;
@@ -43,7 +39,7 @@ class UserAdminServiceTest {
             userRepository, passwordEncoder, new TemporaryPasswordGenerator(), credentialsMailer);
 
     @Test
-    void createSavesUserWithTemporaryPasswordAndSendsEmail() {
+    void createSavesUserWithUnusablePasswordAndQueuesWelcome() {
         when(userRepository.existsByEmail("joao@sp.gov.br")).thenReturn(false);
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -52,7 +48,7 @@ class UserAdminServiceTest {
         assertEquals("João", response.name());
         assertEquals("joao@sp.gov.br", response.email());
         assertTrue(response.mustChangePassword());
-        verify(credentialsMailer).sendWelcome(any(User.class), anyString());
+        verify(credentialsMailer).queueWelcome(any(User.class));
     }
 
     @Test
@@ -63,24 +59,11 @@ class UserAdminServiceTest {
                 () -> service.create(new CreateUserRequest("João", "joao@sp.gov.br", Role.STUDENT)));
 
         assertEquals(HttpStatus.CONFLICT, ex.getStatus());
-        verify(credentialsMailer, never()).sendWelcome(any(), anyString());
+        verify(credentialsMailer, never()).queueWelcome(any());
     }
 
     @Test
-    void createFailsWhenEmailCannotBeDelivered() {
-        when(userRepository.existsByEmail(anyString())).thenReturn(false);
-        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
-        doThrow(new EmailDeliveryException("falha", null))
-                .when(credentialsMailer).sendWelcome(any(User.class), anyString());
-
-        ApiException ex = assertThrows(ApiException.class,
-                () -> service.create(new CreateUserRequest("João", "joao@sp.gov.br", Role.STUDENT)));
-
-        assertEquals(HttpStatus.BAD_GATEWAY, ex.getStatus());
-    }
-
-    @Test
-    void resetPasswordForcesPasswordChangeAndSendsEmail() {
+    void resetPasswordInvalidatesCurrentPasswordAndQueuesEmail() {
         User user = new User("Ana", "ana@sp.gov.br", passwordEncoder.encode("Antiga@123"), Role.INSTRUCTOR);
         user.changePassword(passwordEncoder.encode("Definitiva@123"));
         when(userRepository.findById(any())).thenReturn(Optional.of(user));
@@ -89,7 +72,7 @@ class UserAdminServiceTest {
 
         assertTrue(user.isMustChangePassword());
         assertFalse(passwordEncoder.matches("Definitiva@123", user.getPasswordHash()));
-        verify(credentialsMailer).sendPasswordReset(eq(user), anyString());
+        verify(credentialsMailer).queueAccessReset(user);
     }
 
     @Test
@@ -99,7 +82,7 @@ class UserAdminServiceTest {
         when(userRepository.findById(any())).thenReturn(Optional.of(user));
 
         assertThrows(ApiException.class, () -> service.resetPassword(UUID.randomUUID()));
-        verify(credentialsMailer, never()).sendPasswordReset(any(), anyString());
+        verify(credentialsMailer, never()).queueAccessReset(any());
     }
 
     @Test

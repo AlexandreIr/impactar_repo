@@ -69,7 +69,7 @@ export function UserFormDialog({ open, onOpenChange, user, onSaved }: UserFormDi
         toast.success("Usuário atualizado.");
       } else {
         await userService.create({ name: values.name, email: values.email, role: values.role });
-        toast.success(`Usuário criado. Acesso enviado para ${values.email}.`);
+        toast.success(`Usuário criado. O e-mail de acesso para ${values.email} entrou na fila de envio.`);
       }
       onSaved();
       onOpenChange(false);

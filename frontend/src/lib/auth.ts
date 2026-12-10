@@ -1,6 +1,8 @@
 import type { Role, SessionPayload } from "@/types/auth";
 
 export const AUTH_COOKIE = "impactar_token";
+/** Refresh token (httpOnly, 7 dias). O front só verifica se existe; o valor é lido pelo backend. */
+export const REFRESH_COOKIE = "impactar_refresh";
 export const LOGIN_PATH = "/login";
 export const CHANGE_PASSWORD_PATH = "/alterar-senha";
 

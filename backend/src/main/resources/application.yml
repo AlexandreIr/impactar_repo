@@ -37,15 +37,29 @@ app:
 
   jwt:
     secret: ${JWT_SECRET}                      # mínimo 32 bytes
-    expiration: 8h
+    expiration: 15m                            # JWT de acesso (cookie impactar_token)
     cookie-name: impactar_token
     cookie-secure: ${COOKIE_SECURE:false}      # true em produção (HTTPS)
+    refresh-expiration: 7d                     # sessão máxima sem novo login (cookie impactar_refresh)
+    refresh-cookie-name: impactar_refresh
+    refresh-reuse-grace: 10s                   # abas/requisições paralelas com o mesmo refresh
 
   password-reset:
     expiration: 10m                            # validade do link "esqueci minha senha"
 
   mail:
     from-name: impactar
+    # Fila de e-mails (S1-09) — todo envio passa pela email_outbox
+    enabled: ${MAIL_ENABLED:true}              # false em dev: grava na fila, não envia
+    daily-limit: 300                           # cota do Brevo free (fuso America/Sao_Paulo)
+    reserved-high-priority: 50                 # só para reset de senha (prioridade 1)
+    bulk-daily-limit: 200                      # teto das boas-vindas (prioridade 5)
+    batch-size: 20
+    max-attempts: 5
+    retry-backoff: 1m,5m,15m,60m               # espera após a 1ª, 2ª, 3ª e 4ª falha
+    stuck-after: 10m
+    retention: 90d
+    poll-interval-ms: 30000
     brevo:                                     # principal: API HTTP (porta 443)
       base-url: https://api.brevo.com/v3
       api-key: ${BREVO_API_KEY:}

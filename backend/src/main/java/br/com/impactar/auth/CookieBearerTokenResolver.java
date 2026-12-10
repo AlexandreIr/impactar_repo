@@ -13,14 +13,14 @@ import org.springframework.stereotype.Component;
 /**
  * Lê o JWT do header Authorization (Bearer) ou, se ausente, do cookie httpOnly.
  *
- * Login, logout e rotas públicas (/public/**) ignoram o token: um cookie expirado/inválido
- * não pode impedir o usuário de entrar novamente, limpar a sessão ou validar um certificado.
+ * Login, logout, refresh e rotas públicas (/public/**) ignoram o token: um JWT expirado/inválido
+ * não pode impedir o usuário de entrar novamente, renovar ou limpar a sessão, ou validar um certificado.
  */
 @Component
 public class CookieBearerTokenResolver implements BearerTokenResolver {
 
     private static final Set<String> IGNORED_PATHS = Set.of(
-            "/auth/login", "/auth/logout",
+            "/auth/login", "/auth/logout", "/auth/refresh",
             "/auth/forgot-password", "/auth/reset-password", "/auth/reset-password/validate");
 
     private final DefaultBearerTokenResolver headerResolver = new DefaultBearerTokenResolver();

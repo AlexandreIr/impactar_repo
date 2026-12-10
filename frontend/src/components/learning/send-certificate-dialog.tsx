@@ -38,7 +38,7 @@ export function SendCertificateDialog({ certificate, onOpenChange }: SendCertifi
     setPending(true);
     try {
       const sentTo = await certificateService.sendByEmail(certificate.id, email);
-      toast.success(`Certificado enviado para ${sentTo}.`);
+      toast.success(`Certificado a caminho de ${sentTo}. Pode levar alguns minutos.`);
       onOpenChange(false);
     } catch (error) {
       toast.error(getErrorMessage(error));

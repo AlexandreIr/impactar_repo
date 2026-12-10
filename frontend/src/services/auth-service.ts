@@ -11,6 +11,11 @@ export const authService = {
     await api.post("/auth/logout");
   },
 
+  /** Encerra a sessão em todos os navegadores e dispositivos. */
+  async logoutAll(): Promise<void> {
+    await api.post("/auth/logout-all");
+  },
+
   async me(): Promise<Me> {
     const { data } = await api.get<Me>("/auth/me");
     return data;

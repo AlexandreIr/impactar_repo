@@ -1,0 +1,551 @@
+diff --git a/backend/src/main/java/br/com/impactar/auth/AuthService.java b/backend/src/main/java/br/com/impactar/auth/AuthService.java
+index b0accf0..ebedb8f 100644
+--- a/backend/src/main/java/br/com/impactar/auth/AuthService.java
++++ b/backend/src/main/java/br/com/impactar/auth/AuthService.java
+@@ -1,5 +1,6 @@
+ package br.com.impactar.auth;
+ 
++import java.time.Clock;
+ import java.util.Optional;
+ import java.util.UUID;
+ 
+@@ -19,17 +20,20 @@ public class AuthService {
+ 
+     private final UserRepository userRepository;
+     private final PasswordEncoder passwordEncoder;
++    private final Clock clock;
+ 
+     /** Hash fictício: e-mail inexistente leva o mesmo tempo que senha errada (evita enumeração). */
+     private final String dummyHash;
+ 
+-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
++    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, Clock clock) {
+         this.userRepository = userRepository;
+         this.passwordEncoder = passwordEncoder;
++        this.clock = clock;
+         this.dummyHash = passwordEncoder.encode("impactar-timing-dummy-password");
+     }
+ 
+-    @Transactional(readOnly = true)
++    /** Login com sucesso registra last_login_at. Falhas não gravam nada. */
++    @Transactional
+     public User authenticate(String email, String rawPassword) {
+         Optional<User> found = userRepository.findByEmail(User.normalizeEmail(email));
+         if (found.isEmpty()) {
+@@ -41,12 +45,13 @@ public class AuthService {
+         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash()) || !user.isActive()) {
+             throw ApiException.unauthorized(INVALID_CREDENTIALS);
+         }
++        userRepository.updateLastLoginAt(user.getId(), clock.instant());
+         return user;
+     }
+ 
+     @Transactional(readOnly = true)
+     public User getActiveUser(UUID userId) {
+-        return userRepository.findById(userId)
++        return userRepository.findWithSchoolById(userId)
+                 .filter(User::isActive)
+                 .orElseThrow(() -> ApiException.unauthorized(INVALID_SESSION));
+     }
+diff --git a/backend/src/main/java/br/com/impactar/auth/dto/MeResponse.java b/backend/src/main/java/br/com/impactar/auth/dto/MeResponse.java
+index 10f77bd..eb3219d 100644
+--- a/backend/src/main/java/br/com/impactar/auth/dto/MeResponse.java
++++ b/backend/src/main/java/br/com/impactar/auth/dto/MeResponse.java
+@@ -10,7 +10,9 @@ public record MeResponse(
+         String name,
+         String email,
+         Role role,
+-        boolean mustChangePassword
++        boolean mustChangePassword,
++        String schoolName,
++        String directorateName
+ ) {
+ 
+     public static MeResponse from(User user) {
+@@ -19,6 +21,8 @@ public record MeResponse(
+                 user.getName(),
+                 user.getEmail(),
+                 user.getRole(),
+-                user.isMustChangePassword());
++                user.isMustChangePassword(),
++                user.getSchoolName(),
++                user.getDirectorateName());
+     }
+ }
+diff --git a/backend/src/main/java/br/com/impactar/organization/RegionalDirectorate.java b/backend/src/main/java/br/com/impactar/organization/RegionalDirectorate.java
+new file mode 100644
+index 0000000..a659180
+--- /dev/null
++++ b/backend/src/main/java/br/com/impactar/organization/RegionalDirectorate.java
+@@ -0,0 +1,31 @@
++package br.com.impactar.organization;
++
++import br.com.impactar.shared.BaseEntity;
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.Table;
++
++/** Diretoria de ensino. Sem telas nesta sprint: dados entram depois. */
++@Entity
++@Table(name = "regional_directorates")
++public class RegionalDirectorate extends BaseEntity {
++
++    @Column(nullable = false, length = 150)
++    private String name;
++
++    protected RegionalDirectorate() {
++        // JPA
++    }
++
++    public RegionalDirectorate(String name) {
++        rename(name);
++    }
++
++    public void rename(String name) {
++        this.name = name.trim();
++    }
++
++    public String getName() {
++        return name;
++    }
++}
+diff --git a/backend/src/main/java/br/com/impactar/organization/RegionalDirectorateRepository.java b/backend/src/main/java/br/com/impactar/organization/RegionalDirectorateRepository.java
+new file mode 100644
+index 0000000..7401f3e
+--- /dev/null
++++ b/backend/src/main/java/br/com/impactar/organization/RegionalDirectorateRepository.java
+@@ -0,0 +1,11 @@
++package br.com.impactar.organization;
++
++import java.util.List;
++import java.util.UUID;
++
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface RegionalDirectorateRepository extends JpaRepository<RegionalDirectorate, UUID> {
++
++    List<RegionalDirectorate> findAllByOrderByNameAsc();
++}
+diff --git a/backend/src/main/java/br/com/impactar/organization/School.java b/backend/src/main/java/br/com/impactar/organization/School.java
+new file mode 100644
+index 0000000..ef878d9
+--- /dev/null
++++ b/backend/src/main/java/br/com/impactar/organization/School.java
+@@ -0,0 +1,47 @@
++package br.com.impactar.organization;
++
++import br.com.impactar.shared.BaseEntity;
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.FetchType;
++import jakarta.persistence.JoinColumn;
++import jakarta.persistence.ManyToOne;
++import jakarta.persistence.Table;
++
++/** Escola, sempre vinculada a uma diretoria de ensino. */
++@Entity
++@Table(name = "schools")
++public class School extends BaseEntity {
++
++    @ManyToOne(fetch = FetchType.LAZY, optional = false)
++    @JoinColumn(name = "directorate_id", nullable = false)
++    private RegionalDirectorate directorate;
++
++    @Column(nullable = false, length = 200)
++    private String name;
++
++    protected School() {
++        // JPA
++    }
++
++    public School(RegionalDirectorate directorate, String name) {
++        this.directorate = directorate;
++        rename(name);
++    }
++
++    public void rename(String name) {
++        this.name = name.trim();
++    }
++
++    public void moveTo(RegionalDirectorate directorate) {
++        this.directorate = directorate;
++    }
++
++    public RegionalDirectorate getDirectorate() {
++        return directorate;
++    }
++
++    public String getName() {
++        return name;
++    }
++}
+diff --git a/backend/src/main/java/br/com/impactar/organization/SchoolRepository.java b/backend/src/main/java/br/com/impactar/organization/SchoolRepository.java
+new file mode 100644
+index 0000000..5e1b598
+--- /dev/null
++++ b/backend/src/main/java/br/com/impactar/organization/SchoolRepository.java
+@@ -0,0 +1,11 @@
++package br.com.impactar.organization;
++
++import java.util.List;
++import java.util.UUID;
++
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface SchoolRepository extends JpaRepository<School, UUID> {
++
++    List<School> findByDirectorateIdOrderByNameAsc(UUID directorateId);
++}
+diff --git a/backend/src/main/java/br/com/impactar/user/User.java b/backend/src/main/java/br/com/impactar/user/User.java
+index c74f731..1ae489e 100644
+--- a/backend/src/main/java/br/com/impactar/user/User.java
++++ b/backend/src/main/java/br/com/impactar/user/User.java
+@@ -1,12 +1,18 @@
+ package br.com.impactar.user;
+ 
++import java.time.Instant;
+ import java.util.Locale;
+ 
++import br.com.impactar.organization.School;
+ import br.com.impactar.shared.BaseEntity;
++import br.com.impactar.shared.Text;
+ import jakarta.persistence.Column;
+ import jakarta.persistence.Entity;
+ import jakarta.persistence.EnumType;
+ import jakarta.persistence.Enumerated;
++import jakarta.persistence.FetchType;
++import jakarta.persistence.JoinColumn;
++import jakarta.persistence.ManyToOne;
+ import jakarta.persistence.Table;
+ 
+ @Entity
+@@ -32,6 +38,22 @@ public class User extends BaseEntity {
+     @Column(nullable = false)
+     private boolean active = true;
+ 
++    /**
++     * Escola (opcional até a carga dos dados). LAZY: telas que exibem o nome
++     * carregam via @EntityGraph (UserRepository) ou dentro da transação.
++     */
++    @ManyToOne(fetch = FetchType.LAZY)
++    @JoinColumn(name = "school_id")
++    private School school;
++
++    /** Registro funcional (RS/RG funcional da SEDUC). Único quando preenchido. */
++    @Column(name = "functional_id", length = 30)
++    private String functionalId;
++
++    /** Gravado via UserRepository.updateLastLoginAt (não altera updated_at). */
++    @Column(name = "last_login_at", insertable = false, updatable = false)
++    private Instant lastLoginAt;
++
+     protected User() {
+         // JPA
+     }
+@@ -98,4 +120,34 @@ public class User extends BaseEntity {
+     public void setActive(boolean active) {
+         this.active = active;
+     }
++
++    public School getSchool() {
++        return school;
++    }
++
++    public void setSchool(School school) {
++        this.school = school;
++    }
++
++    /** Nome da escola ou null. Exige a escola carregada (transação aberta ou @EntityGraph). */
++    public String getSchoolName() {
++        return school == null ? null : school.getName();
++    }
++
++    /** Nome da diretoria de ensino ou null. */
++    public String getDirectorateName() {
++        return school == null ? null : school.getDirectorate().getName();
++    }
++
++    public String getFunctionalId() {
++        return functionalId;
++    }
++
++    public void setFunctionalId(String functionalId) {
++        this.functionalId = Text.trimToNull(functionalId);
++    }
++
++    public Instant getLastLoginAt() {
++        return lastLoginAt;
++    }
+ }
+diff --git a/backend/src/main/java/br/com/impactar/user/UserRepository.java b/backend/src/main/java/br/com/impactar/user/UserRepository.java
+index d869f38..f4771b1 100644
+--- a/backend/src/main/java/br/com/impactar/user/UserRepository.java
++++ b/backend/src/main/java/br/com/impactar/user/UserRepository.java
+@@ -1,18 +1,27 @@
+ package br.com.impactar.user;
+ 
++import java.time.Instant;
+ import java.util.Optional;
+ import java.util.UUID;
+ 
+ import org.springframework.data.domain.Page;
+ import org.springframework.data.domain.Pageable;
++import org.springframework.data.jpa.repository.EntityGraph;
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Modifying;
+ import org.springframework.data.jpa.repository.Query;
+ import org.springframework.data.repository.query.Param;
+ 
+ public interface UserRepository extends JpaRepository<User, UUID> {
+ 
++    /** Login e reset: já traz escola e diretoria (a resposta é montada fora da transação). */
++    @EntityGraph(attributePaths = {"school", "school.directorate"})
+     Optional<User> findByEmail(String email);
+ 
++    /** Sessão (/auth/me, perfil): mesmo motivo do findByEmail. */
++    @EntityGraph(attributePaths = {"school", "school.directorate"})
++    Optional<User> findWithSchoolById(UUID id);
++
+     boolean existsByEmail(String email);
+ 
+     /** Busca por nome ou e-mail (termo já em minúsculas). */
+@@ -22,5 +31,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
+                or u.email like concat('%', :term, '%')
+             """)
+     Page<User> search(@Param("term") String term, Pageable pageable);
+-}
+ 
++    /**
++     * Update direto: não dispara @PreUpdate (updated_at continua refletindo
++     * mudanças de cadastro) e não depende da entidade estar carregada.
++     */
++    @Modifying
++    @Query("update User u set u.lastLoginAt = :at where u.id = :id")
++    int updateLastLoginAt(@Param("id") UUID id, @Param("at") Instant at);
++}
+diff --git a/backend/src/main/java/br/com/impactar/user/dto/UserResponse.java b/backend/src/main/java/br/com/impactar/user/dto/UserResponse.java
+index 744e253..1055ac0 100644
+--- a/backend/src/main/java/br/com/impactar/user/dto/UserResponse.java
++++ b/backend/src/main/java/br/com/impactar/user/dto/UserResponse.java
+@@ -15,6 +15,7 @@ public record UserResponse(
+         Role role,
+         boolean active,
+         boolean mustChangePassword,
++        String schoolName,
+         Instant createdAt
+ ) {
+ 
+@@ -26,6 +27,7 @@ public record UserResponse(
+                 user.getRole(),
+                 user.isActive(),
+                 user.isMustChangePassword(),
++                user.getSchoolName(),
+                 user.getCreatedAt());
+     }
+ }
+diff --git a/backend/src/main/resources/db/migration/V4__estrutura_organizacional.sql b/backend/src/main/resources/db/migration/V4__estrutura_organizacional.sql
+new file mode 100644
+index 0000000..5f0231e
+--- /dev/null
++++ b/backend/src/main/resources/db/migration/V4__estrutura_organizacional.sql
+@@ -0,0 +1,37 @@
++-- =====================================================================
++-- V4 · Estrutura organizacional (S1-07)
++-- Diretorias de ensino -> escolas -> usuários.
++-- Os dados reais chegam depois: usuários existentes ficam com school_id nulo.
++-- =====================================================================
++
++CREATE TABLE regional_directorates (
++    id          UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
++    name        VARCHAR(150) NOT NULL,
++    created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    updated_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
++
++    CONSTRAINT uq_regional_directorates_name UNIQUE (name)
++);
++
++CREATE TABLE schools (
++    id              UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
++    directorate_id  UUID         NOT NULL,
++    name            VARCHAR(200) NOT NULL,
++    created_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
++
++    CONSTRAINT fk_schools_directorate
++        FOREIGN KEY (directorate_id) REFERENCES regional_directorates (id) ON DELETE RESTRICT,
++    -- também atende buscas por directorate_id (coluna líder do índice)
++    CONSTRAINT uq_schools_name_directorate UNIQUE (directorate_id, name)
++);
++
++ALTER TABLE users
++    ADD COLUMN school_id      UUID,
++    ADD COLUMN functional_id  VARCHAR(30),
++    ADD COLUMN last_login_at  TIMESTAMPTZ,
++    ADD CONSTRAINT fk_users_school
++        FOREIGN KEY (school_id) REFERENCES schools (id) ON DELETE SET NULL;
++
++CREATE UNIQUE INDEX uq_users_functional_id ON users (functional_id) WHERE functional_id IS NOT NULL;
++CREATE INDEX idx_users_school ON users (school_id);
+diff --git a/backend/src/test/java/br/com/impactar/auth/reset/AuthServiceTest.java b/backend/src/test/java/br/com/impactar/auth/reset/AuthServiceTest.java
+index 1241bff..fbecfaa 100644
+--- a/backend/src/test/java/br/com/impactar/auth/reset/AuthServiceTest.java
++++ b/backend/src/test/java/br/com/impactar/auth/reset/AuthServiceTest.java
+@@ -7,8 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
+ import static org.junit.jupiter.api.Assertions.assertTrue;
+ import static org.mockito.ArgumentMatchers.any;
+ import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.when;
+ 
++import java.time.Clock;
++import java.time.Instant;
++import java.time.ZoneOffset;
+ import java.util.Optional;
+ import java.util.UUID;
+ 
+@@ -28,9 +33,12 @@ class AuthServiceTest {
+     private static final String EMAIL = "maria@educacao.sp.gov.br";
+     private static final String PASSWORD = "Provisoria@123";
+ 
++    private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
++
+     private final UserRepository userRepository = mock(UserRepository.class);
+     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+-    private final AuthService authService = new AuthService(userRepository, passwordEncoder);
++    private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
++    private final AuthService authService = new AuthService(userRepository, passwordEncoder, clock);
+ 
+     private User newUser(boolean active) {
+         User user = new User("Maria", EMAIL, passwordEncoder.encode(PASSWORD), Role.STUDENT);
+@@ -46,6 +54,27 @@ class AuthServiceTest {
+         assertSame(user, authService.authenticate("  Maria@Educacao.SP.gov.br ", PASSWORD));
+     }
+ 
++    @Test
++    void authenticateRecordsLastLoginAt() {
++        User user = newUser(true);
++        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
++
++        authService.authenticate(EMAIL, PASSWORD);
++
++        verify(userRepository).updateLastLoginAt(user.getId(), NOW);
++    }
++
++    @Test
++    void failedLoginDoesNotRecordLastLoginAt() {
++        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(newUser(true)));
++        assertThrows(ApiException.class, () -> authService.authenticate(EMAIL, "errada"));
++
++        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(newUser(false)));
++        assertThrows(ApiException.class, () -> authService.authenticate(EMAIL, PASSWORD));
++
++        verify(userRepository, never()).updateLastLoginAt(any(), any());
++    }
++
+     @Test
+     void authenticateRejectsWrongPassword() {
+         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(newUser(true)));
+@@ -72,7 +101,7 @@ class AuthServiceTest {
+     @Test
+     void changePasswordUpdatesHashAndClearsFlag() {
+         User user = newUser(true);
+-        when(userRepository.findById(any())).thenReturn(Optional.of(user));
++        when(userRepository.findWithSchoolById(any())).thenReturn(Optional.of(user));
+         assertTrue(user.isMustChangePassword());
+ 
+         authService.changePassword(UUID.randomUUID(), PASSWORD, "NovaSenha@456");
+@@ -83,7 +112,7 @@ class AuthServiceTest {
+ 
+     @Test
+     void changePasswordRejectsWrongCurrentPassword() {
+-        when(userRepository.findById(any())).thenReturn(Optional.of(newUser(true)));
++        when(userRepository.findWithSchoolById(any())).thenReturn(Optional.of(newUser(true)));
+ 
+         ApiException ex = assertThrows(ApiException.class,
+                 () -> authService.changePassword(UUID.randomUUID(), "errada", "NovaSenha@456"));
+@@ -92,7 +121,7 @@ class AuthServiceTest {
+ 
+     @Test
+     void changePasswordRejectsSamePassword() {
+-        when(userRepository.findById(any())).thenReturn(Optional.of(newUser(true)));
++        when(userRepository.findWithSchoolById(any())).thenReturn(Optional.of(newUser(true)));
+ 
+         assertThrows(ApiException.class,
+                 () -> authService.changePassword(UUID.randomUUID(), PASSWORD, PASSWORD));
+diff --git a/frontend/src/app/admin/usuarios/page.tsx b/frontend/src/app/admin/usuarios/page.tsx
+index 17d7928..8feda0d 100644
+--- a/frontend/src/app/admin/usuarios/page.tsx
++++ b/frontend/src/app/admin/usuarios/page.tsx
+@@ -114,6 +114,7 @@ export default function AdminUsersPage() {
+               <TableRow>
+                 <TableHead>Nome</TableHead>
+                 <TableHead>E-mail</TableHead>
++                <TableHead>Escola</TableHead>
+                 <TableHead>Perfil</TableHead>
+                 <TableHead>Status</TableHead>
+                 <TableHead className="text-right">Ações</TableHead>
+@@ -122,7 +123,7 @@ export default function AdminUsersPage() {
+             <TableBody>
+               {!loading && users.length === 0 && (
+                 <TableRow>
+-                  <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
++                  <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                     Nenhum usuário encontrado.
+                   </TableCell>
+                 </TableRow>
+@@ -131,6 +132,7 @@ export default function AdminUsersPage() {
+                 <TableRow key={user.id} className={loading ? "opacity-60" : undefined}>
+                   <TableCell className="font-medium">{user.name}</TableCell>
+                   <TableCell>{user.email}</TableCell>
++                  <TableCell className="text-muted-foreground">{user.schoolName ?? "—"}</TableCell>
+                   <TableCell>{ROLE_LABELS[user.role]}</TableCell>
+                   <TableCell>
+                     <StatusBadge user={user} />
+diff --git a/frontend/src/app/perfil/page.tsx b/frontend/src/app/perfil/page.tsx
+index 78a3d7f..595bbb4 100644
+--- a/frontend/src/app/perfil/page.tsx
++++ b/frontend/src/app/perfil/page.tsx
+@@ -77,6 +77,16 @@ function ProfileForm({ me, onSaved }: { me: Me; onSaved: (me: Me) => void }) {
+         <Input id="email" value={me.email} readOnly disabled className="bg-muted" />
+         <p className="text-xs text-muted-foreground">Para alterar o e-mail, fale com a administração.</p>
+       </div>
++      <div className="grid gap-4 sm:grid-cols-2">
++        <div className="space-y-2">
++          <Label htmlFor="school">Escola</Label>
++          <Input id="school" value={me.schoolName ?? "Não vinculada"} readOnly disabled className="bg-muted" />
++        </div>
++        <div className="space-y-2">
++          <Label htmlFor="directorate">Diretoria de ensino</Label>
++          <Input id="directorate" value={me.directorateName ?? "—"} readOnly disabled className="bg-muted" />
++        </div>
++      </div>
+       <div className="flex justify-end">
+         <Button type="submit" disabled={isSubmitting || !isDirty}>
+           {isSubmitting ? "Salvando..." : "Salvar"}
+diff --git a/frontend/src/types/auth.ts b/frontend/src/types/auth.ts
+index e1c97f3..b9a82dd 100644
+--- a/frontend/src/types/auth.ts
++++ b/frontend/src/types/auth.ts
+@@ -6,6 +6,9 @@ export interface Me {
+   email: string;
+   role: Role;
+   mustChangePassword: boolean;
++  /** null enquanto o usuário não estiver vinculado a uma escola. */
++  schoolName: string | null;
++  directorateName: string | null;
+ }
+ 
+ /** Claims do JWT emitido pelo backend. */
+diff --git a/frontend/src/types/user.ts b/frontend/src/types/user.ts
+index 8b7d999..e998055 100644
+--- a/frontend/src/types/user.ts
++++ b/frontend/src/types/user.ts
+@@ -7,6 +7,7 @@ export interface UserSummary {
+   role: Role;
+   active: boolean;
+   mustChangePassword: boolean;
++  schoolName: string | null;
+   createdAt: string;
+ }
+ 

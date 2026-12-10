@@ -21,7 +21,7 @@ import org.springframework.security.web.SecurityFilterChain;
  * Autenticação stateless via JWT (cookie httpOnly ou header Authorization).
  *
  * Usuário com troca de senha pendente recebe apenas ROLE_PASSWORD_CHANGE_REQUIRED:
- * só consegue chamar /auth/me, /auth/change-password e /auth/logout.
+ * só consegue chamar /auth/me, /auth/change-password, /auth/logout e /auth/logout-all.
  *
  * CSRF desabilitado: cookie SameSite=Lax + API só aceita JSON
  * (formulário de outro site não consegue enviar application/json sem preflight).
@@ -42,11 +42,12 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error", "/actuator/health").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/logout", "/auth/forgot-password",
+                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/logout", "/auth/refresh",
+                                "/auth/forgot-password",
                                 "/auth/reset-password", "/auth/reset-password/validate").permitAll()
                         .requestMatchers(HttpMethod.GET, "/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/auth/me").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/auth/change-password").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/auth/change-password", "/auth/logout-all").authenticated()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/instructor/**").hasAnyRole("ADMIN", "INSTRUCTOR")
                         .anyRequest().hasAnyRole("ADMIN", "INSTRUCTOR", "STUDENT"))
