@@ -3,6 +3,10 @@ package br.com.impactar.config;
 import java.util.Collection;
 import java.util.List;
 
+import br.com.impactar.ratelimit.RateLimitFilter;
+import br.com.impactar.ratelimit.RateLimitProperties;
+import br.com.impactar.ratelimit.RateLimiter;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -15,6 +19,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
@@ -33,8 +38,15 @@ public class SecurityConfig {
     public static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, BearerTokenResolver bearerTokenResolver) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                            BearerTokenResolver bearerTokenResolver,
+                                            RateLimiter rateLimiter,
+                                            RateLimitProperties rateLimitProperties) throws Exception {
         http
+                // Limite por IP nas rotas públicas de /auth, antes de qualquer autenticação (S1-08).
+                // Não é @Bean de propósito: assim o Spring Boot não o registra de novo fora da cadeia.
+                .addFilterBefore(new RateLimitFilter(rateLimiter, rateLimitProperties),
+                        BearerTokenAuthenticationFilter.class)
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
