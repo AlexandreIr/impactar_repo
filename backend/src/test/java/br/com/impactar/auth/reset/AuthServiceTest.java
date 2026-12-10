@@ -7,8 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,9 +33,12 @@ class AuthServiceTest {
     private static final String EMAIL = "maria@educacao.sp.gov.br";
     private static final String PASSWORD = "Provisoria@123";
 
+    private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
+
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
-    private final AuthService authService = new AuthService(userRepository, passwordEncoder);
+    private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+    private final AuthService authService = new AuthService(userRepository, passwordEncoder, clock);
 
     private User newUser(boolean active) {
         User user = new User("Maria", EMAIL, passwordEncoder.encode(PASSWORD), Role.STUDENT);
@@ -44,6 +52,27 @@ class AuthServiceTest {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
 
         assertSame(user, authService.authenticate("  Maria@Educacao.SP.gov.br ", PASSWORD));
+    }
+
+    @Test
+    void authenticateRecordsLastLoginAt() {
+        User user = newUser(true);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+
+        authService.authenticate(EMAIL, PASSWORD);
+
+        verify(userRepository).updateLastLoginAt(user.getId(), NOW);
+    }
+
+    @Test
+    void failedLoginDoesNotRecordLastLoginAt() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(newUser(true)));
+        assertThrows(ApiException.class, () -> authService.authenticate(EMAIL, "errada"));
+
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(newUser(false)));
+        assertThrows(ApiException.class, () -> authService.authenticate(EMAIL, PASSWORD));
+
+        verify(userRepository, never()).updateLastLoginAt(any(), any());
     }
 
     @Test
