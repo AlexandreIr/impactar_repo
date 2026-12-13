@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 // O front faz proxy de /api/* para o backend: mesma origem para o navegador,
 // cookie httpOnly funciona em dev e produção e não há CORS para configurar.
@@ -16,4 +17,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry (S1-05). Source maps só sobem com SENTRY_AUTH_TOKEN (Vercel); sem ele, o build segue normal.
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+});

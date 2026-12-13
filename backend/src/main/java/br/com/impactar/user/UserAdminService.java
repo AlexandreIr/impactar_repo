@@ -4,6 +4,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 import br.com.impactar.auth.TemporaryPasswordGenerator;
+import br.com.impactar.auth.session.RefreshTokenService;
 import br.com.impactar.notification.CredentialsMailer;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.shared.PageResponse;
@@ -20,10 +21,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Gestão de usuários pela administração.
+ * Gestão de usuários pelo admin.
  *
- * Criação e reenvio de acesso enviam o e-mail DENTRO da transação:
- * se o envio falhar nos dois provedores, nada é gravado e o admin vê o erro.
+ * E-mails de acesso entram na fila (S1-09): criar ou reenviar acesso não falha por causa do e-mail.
+ * Eventos de segurança derrubam as sessões abertas (S1-03): desativação e reenvio de acesso.
  */
 @Service
 public class UserAdminService {
@@ -34,15 +35,18 @@ public class UserAdminService {
     private final PasswordEncoder passwordEncoder;
     private final TemporaryPasswordGenerator passwordGenerator;
     private final CredentialsMailer credentialsMailer;
+    private final RefreshTokenService refreshTokenService;
 
     public UserAdminService(UserRepository userRepository,
                             PasswordEncoder passwordEncoder,
                             TemporaryPasswordGenerator passwordGenerator,
-                            CredentialsMailer credentialsMailer) {
+                            CredentialsMailer credentialsMailer,
+                            RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordGenerator = passwordGenerator;
         this.credentialsMailer = credentialsMailer;
+        this.refreshTokenService = refreshTokenService;
     }
 
     @Transactional(readOnly = true)
@@ -88,9 +92,16 @@ public class UserAdminService {
             }
         }
 
+        boolean deactivated = user.isActive() && !request.active();
+
         user.setName(request.name().trim());
         user.setRole(request.role());
         user.setActive(request.active());
+
+        // Desativado: nenhuma sessão é renovada (o JWT atual vale por até 15 min)
+        if (deactivated) {
+            refreshTokenService.revokeAll(user.getId());
+        }
         return UserResponse.from(user);
     }
 
@@ -103,6 +114,7 @@ public class UserAdminService {
 
         // A senha atual deixa de valer agora; a nova provisória chega por e-mail
         user.resetPassword(unusablePasswordHash());
+        refreshTokenService.revokeAll(user.getId());
         credentialsMailer.queueAccessReset(user);
     }
 

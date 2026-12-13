@@ -6,6 +6,9 @@ export interface Me {
   email: string;
   role: Role;
   mustChangePassword: boolean;
+  /** null enquanto o usuário não estiver vinculado a uma escola. */
+  schoolName: string | null;
+  directorateName: string | null;
 }
 
 /** Claims do JWT emitido pelo backend. */

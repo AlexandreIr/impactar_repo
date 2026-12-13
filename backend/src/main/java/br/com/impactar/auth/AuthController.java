@@ -7,6 +7,8 @@ import br.com.impactar.auth.dto.LoginRequest;
 import br.com.impactar.auth.dto.MeResponse;
 import br.com.impactar.auth.dto.UpdateProfileRequest;
 import br.com.impactar.auth.session.RefreshTokenService;
+import br.com.impactar.ratelimit.RateLimitProperties;
+import br.com.impactar.ratelimit.RateLimiter;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.user.User;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,31 +32,43 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /api/auth/logout           -> revoga o refresh desta sessão e apaga os cookies
  * POST /api/auth/logout-all       -> revoga todas as sessões do usuário e apaga os cookies
  * GET  /api/auth/me               -> usuário da sessão
- * POST /api/auth/change-password  -> troca senha + novo JWT (mcp=false)
+ * POST /api/auth/change-password  -> troca senha + novo JWT (mcp=false); derruba as outras sessões
  * PUT  /api/auth/profile          -> atualiza nome + novo JWT
  */
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
 
+    private static final String LOGIN_EMAIL_RULE = "login-email";
+
     private final AuthService authService;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final AuthCookieFactory cookieFactory;
+    private final RateLimiter rateLimiter;
+    private final RateLimitProperties rateLimits;
 
     public AuthController(AuthService authService,
                           JwtService jwtService,
                           RefreshTokenService refreshTokenService,
-                          AuthCookieFactory cookieFactory) {
+                          AuthCookieFactory cookieFactory,
+                          RateLimiter rateLimiter,
+                          RateLimitProperties rateLimits) {
         this.authService = authService;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.cookieFactory = cookieFactory;
+        this.rateLimiter = rateLimiter;
+        this.rateLimits = rateLimits;
     }
 
     @PostMapping("/login")
     public ResponseEntity<MeResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        User user = authService.authenticate(request.email(), request.password());
+        // 5 tentativas por e-mail a cada 15 min; login com sucesso zera o contador
+        String email = User.normalizeEmail(request.email());
+        rateLimiter.consume(LOGIN_EMAIL_RULE, email, rateLimits.loginPerEmail());
+        User user = authService.authenticate(email, request.password());
+        rateLimiter.reset(LOGIN_EMAIL_RULE, email);
         String refresh = refreshTokenService.issue(user.getId(), userAgent(http));
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookieFactory.access(jwtService.issue(user)).toString())
@@ -99,8 +113,10 @@ public class AuthController {
 
     @PostMapping("/change-password")
     public ResponseEntity<MeResponse> changePassword(@AuthenticationPrincipal Jwt jwt,
-                                                     @Valid @RequestBody ChangePasswordRequest request) {
-        User user = authService.changePassword(userId(jwt), request.currentPassword(), request.newPassword());
+                                                     @Valid @RequestBody ChangePasswordRequest request,
+                                                     HttpServletRequest http) {
+        User user = authService.changePassword(userId(jwt), request.currentPassword(), request.newPassword(),
+                cookieFactory.readRefresh(http).orElse(null));
         return withNewAccessToken(user);
     }
 

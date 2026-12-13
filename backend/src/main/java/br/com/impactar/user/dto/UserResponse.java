@@ -15,6 +15,7 @@ public record UserResponse(
         Role role,
         boolean active,
         boolean mustChangePassword,
+        String schoolName,
         Instant createdAt
 ) {
 
@@ -26,6 +27,7 @@ public record UserResponse(
                 user.getRole(),
                 user.isActive(),
                 user.isMustChangePassword(),
+                user.getSchoolName(),
                 user.getCreatedAt());
     }
 }

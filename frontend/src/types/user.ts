@@ -7,6 +7,7 @@ export interface UserSummary {
   role: Role;
   active: boolean;
   mustChangePassword: boolean;
+  schoolName: string | null;
   createdAt: string;
 }
 

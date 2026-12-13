@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import br.com.impactar.auth.session.RefreshTokenService;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.user.Role;
 import br.com.impactar.user.User;
@@ -44,6 +45,7 @@ class PasswordResetServiceTest {
     private final PasswordResetTokenRepository tokenRepository = mock(PasswordResetTokenRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordResetMailer mailer = mock(PasswordResetMailer.class);
+    private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
 
     private User user;
@@ -58,7 +60,7 @@ class PasswordResetServiceTest {
     }
 
     private PasswordResetService serviceAt(Instant now) {
-        return new PasswordResetService(tokenRepository, userRepository, passwordEncoder, mailer,
+        return new PasswordResetService(tokenRepository, userRepository, passwordEncoder, mailer, refreshTokenService,
                 Clock.fixed(now, ZoneOffset.UTC), Duration.ofMinutes(10), "https://impactar.com.br/");
     }
 
@@ -123,6 +125,7 @@ class PasswordResetServiceTest {
         assertTrue(passwordEncoder.matches("NovaSenha@456", user.getPasswordHash()));
         assertFalse(user.isMustChangePassword());
         assertNotNull(token.getUsedAt());
+        verify(refreshTokenService).revokeAll(user.getId());
     }
 
     @Test
@@ -135,6 +138,7 @@ class PasswordResetServiceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
         assertTrue(passwordEncoder.matches("Antiga@123", user.getPasswordHash()));
+        verify(refreshTokenService, never()).revokeAll(any());
     }
 
     @Test
