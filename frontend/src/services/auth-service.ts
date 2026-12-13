@@ -26,6 +26,12 @@ export const authService = {
     return data;
   },
 
+  /** Aceita o termo vigente. 409 = o termo mudou depois que a página foi aberta. */
+  async acceptTerms(version: string): Promise<Me> {
+    const { data } = await api.post<Me>("/auth/terms/accept", { version });
+    return data;
+  },
+
   async updateProfile(name: string): Promise<Me> {
     const { data } = await api.put<Me>("/auth/profile", { name });
     return data;

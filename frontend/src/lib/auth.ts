@@ -5,6 +5,7 @@ export const AUTH_COOKIE = "impactar_token";
 export const REFRESH_COOKIE = "impactar_refresh";
 export const LOGIN_PATH = "/login";
 export const CHANGE_PASSWORD_PATH = "/alterar-senha";
+export const TERMS_PATH = "/termos";
 
 const HOME_BY_ROLE: Record<Role, string> = {
   ADMIN: "/admin",
@@ -44,6 +45,7 @@ export function decodeToken(token: string): SessionPayload | null {
       role: data.role,
       name: data.name ?? "",
       mcp: data.mcp === true,
+      tc: data.tc === true,
       exp: data.exp,
     };
   } catch {

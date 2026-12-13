@@ -25,8 +25,11 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * Autenticação stateless via JWT (cookie httpOnly ou header Authorization).
  *
- * Usuário com troca de senha pendente recebe apenas ROLE_PASSWORD_CHANGE_REQUIRED:
- * só consegue chamar /auth/me, /auth/change-password, /auth/logout e /auth/logout-all.
+ * Primeiro acesso, nesta ordem (D5):
+ * 1. Termo pendente (claim tc): apenas ROLE_TERMS_ACCEPTANCE_REQUIRED.
+ *    Só chama /auth/me, /auth/terms/accept, /auth/logout e /auth/logout-all.
+ * 2. Troca de senha pendente (claim mcp): apenas ROLE_PASSWORD_CHANGE_REQUIRED.
+ *    Só chama /auth/me, /auth/terms/accept, /auth/change-password, /auth/logout e /auth/logout-all.
  *
  * CSRF desabilitado: cookie SameSite=Lax + API só aceita JSON
  * (formulário de outro site não consegue enviar application/json sem preflight).
@@ -36,6 +39,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     public static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
+    public static final String TERMS_ACCEPTANCE_REQUIRED = "TERMS_ACCEPTANCE_REQUIRED";
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
@@ -59,7 +63,9 @@ public class SecurityConfig {
                                 "/auth/reset-password", "/auth/reset-password/validate").permitAll()
                         .requestMatchers(HttpMethod.GET, "/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/auth/me").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/auth/change-password", "/auth/logout-all").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/auth/terms/accept", "/auth/logout-all").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/auth/change-password")
+                                .hasAnyRole(PASSWORD_CHANGE_REQUIRED, "ADMIN", "INSTRUCTOR", "STUDENT")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/instructor/**").hasAnyRole("ADMIN", "INSTRUCTOR")
                         .anyRequest().hasAnyRole("ADMIN", "INSTRUCTOR", "STUDENT"))
@@ -78,6 +84,9 @@ public class SecurityConfig {
     }
 
     private static Collection<GrantedAuthority> authoritiesFrom(Jwt jwt) {
+        if (Boolean.TRUE.equals(jwt.getClaimAsBoolean("tc"))) {
+            return List.of(new SimpleGrantedAuthority("ROLE_" + TERMS_ACCEPTANCE_REQUIRED));
+        }
         if (Boolean.TRUE.equals(jwt.getClaimAsBoolean("mcp"))) {
             return List.of(new SimpleGrantedAuthority("ROLE_" + PASSWORD_CHANGE_REQUIRED));
         }

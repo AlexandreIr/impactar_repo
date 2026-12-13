@@ -12,10 +12,14 @@ public record MeResponse(
         Role role,
         boolean mustChangePassword,
         String schoolName,
-        String directorateName
+        String directorateName,
+        /** Versão vigente do termo de uso. */
+        String termsVersion,
+        /** true = já aceitou a versão vigente. */
+        boolean termsAccepted
 ) {
 
-    public static MeResponse from(User user) {
+    public static MeResponse from(User user, String termsVersion, boolean termsAccepted) {
         return new MeResponse(
                 user.getId(),
                 user.getName(),
@@ -23,6 +27,8 @@ public record MeResponse(
                 user.getRole(),
                 user.isMustChangePassword(),
                 user.getSchoolName(),
-                user.getDirectorateName());
+                user.getDirectorateName(),
+                termsVersion,
+                termsAccepted);
     }
 }

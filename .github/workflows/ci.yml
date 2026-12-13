@@ -1,13 +1,13 @@
 # .github/workflows/ci.yml
 # CI do impactar: back-end (Maven + Postgres real) e front-end (lint, tipos, build).
-# Um único check obrigatório ("CI OK") para a proteção da main.
+# Um único check ("CI OK"); proteção da master só no lançamento (D6).
 name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [master]
   push:
-    branches: [main]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -87,10 +87,6 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
-      # mvnw está sem bit de execução no git (100644)
-      - name: Permissão do Maven Wrapper
-        run: chmod +x mvnw
-
       - name: Build e testes
         run: ./mvnw -B -ntp verify
 
@@ -139,7 +135,7 @@ jobs:
         run: npm run build
 
   # ------------------------------------------------------------------
-  # Check único exigido pela proteção da main
+  # Check único exigido pela proteção da master (ativar no lançamento)
   # ------------------------------------------------------------------
   ci-ok:
     name: CI OK

@@ -6,6 +6,7 @@ import {
   CHANGE_PASSWORD_PATH,
   LOGIN_PATH,
   REFRESH_COOKIE,
+  TERMS_PATH,
   decodeToken,
   homeFor,
 } from "@/lib/auth";
@@ -91,9 +92,14 @@ function route(request: NextRequest, session: SessionPayload | null): URL | null
     return loginUrl;
   }
 
-  // Primeiro acesso: troca de senha obrigatória.
+  // Primeiro acesso (D5): 1º aceitar o termo, 2º trocar a senha.
+  if (session.tc) {
+    return pathname === TERMS_PATH ? null : new URL(TERMS_PATH, request.url);
+  }
   if (session.mcp) {
-    return pathname === CHANGE_PASSWORD_PATH ? null : new URL(CHANGE_PASSWORD_PATH, request.url);
+    // /termos continua legível durante a troca de senha (só leitura).
+    if (pathname === CHANGE_PASSWORD_PATH || pathname === TERMS_PATH) return null;
+    return new URL(CHANGE_PASSWORD_PATH, request.url);
   }
 
   const home = new URL(homeFor(session.role), request.url);

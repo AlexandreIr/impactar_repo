@@ -7,6 +7,8 @@ import br.com.impactar.auth.dto.LoginRequest;
 import br.com.impactar.auth.dto.MeResponse;
 import br.com.impactar.auth.dto.UpdateProfileRequest;
 import br.com.impactar.auth.session.RefreshTokenService;
+import br.com.impactar.consent.ConsentService;
+import br.com.impactar.consent.dto.AcceptTermsRequest;
 import br.com.impactar.ratelimit.RateLimitProperties;
 import br.com.impactar.ratelimit.RateLimiter;
 import br.com.impactar.shared.ApiException;
@@ -31,7 +33,8 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /api/auth/refresh          -> troca o refresh por um novo par de cookies (204); 401 limpa os cookies
  * POST /api/auth/logout           -> revoga o refresh desta sessão e apaga os cookies
  * POST /api/auth/logout-all       -> revoga todas as sessões do usuário e apaga os cookies
- * GET  /api/auth/me               -> usuário da sessão
+ * GET  /api/auth/me               -> usuário da sessão (inclui versão e aceite do termo)
+ * POST /api/auth/terms/accept     -> aceita o termo vigente + novo JWT (tc=false); 409 se a versão mudou
  * POST /api/auth/change-password  -> troca senha + novo JWT (mcp=false); derruba as outras sessões
  * PUT  /api/auth/profile          -> atualiza nome + novo JWT
  */
@@ -47,19 +50,22 @@ public class AuthController {
     private final AuthCookieFactory cookieFactory;
     private final RateLimiter rateLimiter;
     private final RateLimitProperties rateLimits;
+    private final ConsentService consentService;
 
     public AuthController(AuthService authService,
                           JwtService jwtService,
                           RefreshTokenService refreshTokenService,
                           AuthCookieFactory cookieFactory,
                           RateLimiter rateLimiter,
-                          RateLimitProperties rateLimits) {
+                          RateLimitProperties rateLimits,
+                          ConsentService consentService) {
         this.authService = authService;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.cookieFactory = cookieFactory;
         this.rateLimiter = rateLimiter;
         this.rateLimits = rateLimits;
+        this.consentService = consentService;
     }
 
     @PostMapping("/login")
@@ -73,7 +79,7 @@ public class AuthController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookieFactory.access(jwtService.issue(user)).toString())
                 .header(HttpHeaders.SET_COOKIE, cookieFactory.refresh(refresh).toString())
-                .body(MeResponse.from(user));
+                .body(meOf(user));
     }
 
     /** Público: lê só o cookie de refresh. Chamado pelo axios (401) e pelo proxy.ts do Next. */
@@ -108,7 +114,17 @@ public class AuthController {
 
     @GetMapping("/me")
     public MeResponse me(@AuthenticationPrincipal Jwt jwt) {
-        return MeResponse.from(authService.getActiveUser(userId(jwt)));
+        return meOf(authService.getActiveUser(userId(jwt)));
+    }
+
+    /** Aceite do termo (LGPD). Vem antes da troca de senha no primeiro acesso (D5). */
+    @PostMapping("/terms/accept")
+    public ResponseEntity<MeResponse> acceptTerms(@AuthenticationPrincipal Jwt jwt,
+                                                  @Valid @RequestBody AcceptTermsRequest request,
+                                                  HttpServletRequest http) {
+        User user = authService.getActiveUser(userId(jwt));
+        consentService.accept(user.getId(), request.version(), userAgent(http));
+        return withNewAccessToken(user);
     }
 
     @PostMapping("/change-password")
@@ -130,7 +146,11 @@ public class AuthController {
     private ResponseEntity<MeResponse> withNewAccessToken(User user) {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookieFactory.access(jwtService.issue(user)).toString())
-                .body(MeResponse.from(user));
+                .body(meOf(user));
+    }
+
+    private MeResponse meOf(User user) {
+        return MeResponse.from(user, consentService.currentVersion(), consentService.hasAcceptedCurrent(user.getId()));
     }
 
     private ResponseEntity<Void> clearSession() {

@@ -3,6 +3,7 @@ package br.com.impactar.auth;
 import java.time.Instant;
 
 import br.com.impactar.config.JwtProperties;
+import br.com.impactar.consent.ConsentService;
 import br.com.impactar.user.User;
 
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
  *   role = ADMIN | INSTRUCTOR | STUDENT
  *   name = nome (exibição no front)
  *   mcp  = must change password
+ *   tc   = terms consent pending (termo de uso da versão vigente ainda não aceito)
  */
 @Service
 public class JwtService {
@@ -26,10 +28,12 @@ public class JwtService {
 
     private final JwtEncoder jwtEncoder;
     private final JwtProperties properties;
+    private final ConsentService consentService;
 
-    public JwtService(JwtEncoder jwtEncoder, JwtProperties properties) {
+    public JwtService(JwtEncoder jwtEncoder, JwtProperties properties, ConsentService consentService) {
         this.jwtEncoder = jwtEncoder;
         this.properties = properties;
+        this.consentService = consentService;
     }
 
     public String issue(User user) {
@@ -42,6 +46,7 @@ public class JwtService {
                 .claim("role", user.getRole().name())
                 .claim("name", user.getName())
                 .claim("mcp", user.isMustChangePassword())
+                .claim("tc", !consentService.hasAcceptedCurrent(user.getId()))
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

@@ -47,6 +47,11 @@ app:
   password-reset:
     expiration: 10m                            # validade do link "esqueci minha senha"
 
+  # Termo de uso e privacidade (S2-04). Trocar a versão obriga todos a aceitar de novo.
+  # Precisa ser igual à TERMS_VERSION do front (src/content/termo-de-uso.tsx).
+  terms:
+    version: ${TERMS_VERSION:2026-12}
+
   # Rate limiting (S1-08). Formato "quantidade/período" (s, m, h, d), janela fixa.
   # Por IP folgado: professores da mesma escola saem pelo mesmo IP (NAT).
   rate-limit:

@@ -1,0 +1,1061 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index a1a8f11..114145e 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1,13 +1,13 @@
+ # .github/workflows/ci.yml
+ # CI do impactar: back-end (Maven + Postgres real) e front-end (lint, tipos, build).
+-# Um único check obrigatório ("CI OK") para a proteção da main.
++# Um único check ("CI OK"); proteção da master só no lançamento (D6).
+ name: CI
+ 
+ on:
+   pull_request:
+-    branches: [main]
++    branches: [master]
+   push:
+-    branches: [main]
++    branches: [master]
+   workflow_dispatch:
+ 
+ permissions:
+@@ -87,10 +87,6 @@ jobs:
+           cache: maven
+           cache-dependency-path: backend/pom.xml
+ 
+-      # mvnw está sem bit de execução no git (100644)
+-      - name: Permissão do Maven Wrapper
+-        run: chmod +x mvnw
+-
+       - name: Build e testes
+         run: ./mvnw -B -ntp verify
+ 
+@@ -139,7 +135,7 @@ jobs:
+         run: npm run build
+ 
+   # ------------------------------------------------------------------
+-  # Check único exigido pela proteção da main
++  # Check único exigido pela proteção da master (ativar no lançamento)
+   # ------------------------------------------------------------------
+   ci-ok:
+     name: CI OK
+diff --git a/backend/src/main/java/br/com/impactar/auth/AuthController.java b/backend/src/main/java/br/com/impactar/auth/AuthController.java
+index 0fd0285..a674158 100644
+--- a/backend/src/main/java/br/com/impactar/auth/AuthController.java
++++ b/backend/src/main/java/br/com/impactar/auth/AuthController.java
+@@ -7,6 +7,8 @@ import br.com.impactar.auth.dto.LoginRequest;
+ import br.com.impactar.auth.dto.MeResponse;
+ import br.com.impactar.auth.dto.UpdateProfileRequest;
+ import br.com.impactar.auth.session.RefreshTokenService;
++import br.com.impactar.consent.ConsentService;
++import br.com.impactar.consent.dto.AcceptTermsRequest;
+ import br.com.impactar.ratelimit.RateLimitProperties;
+ import br.com.impactar.ratelimit.RateLimiter;
+ import br.com.impactar.shared.ApiException;
+@@ -31,7 +33,8 @@ import org.springframework.web.bind.annotation.RestController;
+  * POST /api/auth/refresh          -> troca o refresh por um novo par de cookies (204); 401 limpa os cookies
+  * POST /api/auth/logout           -> revoga o refresh desta sessão e apaga os cookies
+  * POST /api/auth/logout-all       -> revoga todas as sessões do usuário e apaga os cookies
+- * GET  /api/auth/me               -> usuário da sessão
++ * GET  /api/auth/me               -> usuário da sessão (inclui versão e aceite do termo)
++ * POST /api/auth/terms/accept     -> aceita o termo vigente + novo JWT (tc=false); 409 se a versão mudou
+  * POST /api/auth/change-password  -> troca senha + novo JWT (mcp=false); derruba as outras sessões
+  * PUT  /api/auth/profile          -> atualiza nome + novo JWT
+  */
+@@ -47,19 +50,22 @@ public class AuthController {
+     private final AuthCookieFactory cookieFactory;
+     private final RateLimiter rateLimiter;
+     private final RateLimitProperties rateLimits;
++    private final ConsentService consentService;
+ 
+     public AuthController(AuthService authService,
+                           JwtService jwtService,
+                           RefreshTokenService refreshTokenService,
+                           AuthCookieFactory cookieFactory,
+                           RateLimiter rateLimiter,
+-                          RateLimitProperties rateLimits) {
++                          RateLimitProperties rateLimits,
++                          ConsentService consentService) {
+         this.authService = authService;
+         this.jwtService = jwtService;
+         this.refreshTokenService = refreshTokenService;
+         this.cookieFactory = cookieFactory;
+         this.rateLimiter = rateLimiter;
+         this.rateLimits = rateLimits;
++        this.consentService = consentService;
+     }
+ 
+     @PostMapping("/login")
+@@ -73,7 +79,7 @@ public class AuthController {
+         return ResponseEntity.ok()
+                 .header(HttpHeaders.SET_COOKIE, cookieFactory.access(jwtService.issue(user)).toString())
+                 .header(HttpHeaders.SET_COOKIE, cookieFactory.refresh(refresh).toString())
+-                .body(MeResponse.from(user));
++                .body(meOf(user));
+     }
+ 
+     /** Público: lê só o cookie de refresh. Chamado pelo axios (401) e pelo proxy.ts do Next. */
+@@ -108,7 +114,17 @@ public class AuthController {
+ 
+     @GetMapping("/me")
+     public MeResponse me(@AuthenticationPrincipal Jwt jwt) {
+-        return MeResponse.from(authService.getActiveUser(userId(jwt)));
++        return meOf(authService.getActiveUser(userId(jwt)));
++    }
++
++    /** Aceite do termo (LGPD). Vem antes da troca de senha no primeiro acesso (D5). */
++    @PostMapping("/terms/accept")
++    public ResponseEntity<MeResponse> acceptTerms(@AuthenticationPrincipal Jwt jwt,
++                                                  @Valid @RequestBody AcceptTermsRequest request,
++                                                  HttpServletRequest http) {
++        User user = authService.getActiveUser(userId(jwt));
++        consentService.accept(user.getId(), request.version(), userAgent(http));
++        return withNewAccessToken(user);
+     }
+ 
+     @PostMapping("/change-password")
+@@ -130,7 +146,11 @@ public class AuthController {
+     private ResponseEntity<MeResponse> withNewAccessToken(User user) {
+         return ResponseEntity.ok()
+                 .header(HttpHeaders.SET_COOKIE, cookieFactory.access(jwtService.issue(user)).toString())
+-                .body(MeResponse.from(user));
++                .body(meOf(user));
++    }
++
++    private MeResponse meOf(User user) {
++        return MeResponse.from(user, consentService.currentVersion(), consentService.hasAcceptedCurrent(user.getId()));
+     }
+ 
+     private ResponseEntity<Void> clearSession() {
+diff --git a/backend/src/main/java/br/com/impactar/auth/JwtService.java b/backend/src/main/java/br/com/impactar/auth/JwtService.java
+index 51a0198..66c8bb1 100644
+--- a/backend/src/main/java/br/com/impactar/auth/JwtService.java
++++ b/backend/src/main/java/br/com/impactar/auth/JwtService.java
+@@ -3,6 +3,7 @@ package br.com.impactar.auth;
+ import java.time.Instant;
+ 
+ import br.com.impactar.config.JwtProperties;
++import br.com.impactar.consent.ConsentService;
+ import br.com.impactar.user.User;
+ 
+ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
+  *   role = ADMIN | INSTRUCTOR | STUDENT
+  *   name = nome (exibição no front)
+  *   mcp  = must change password
++ *   tc   = terms consent pending (termo de uso da versão vigente ainda não aceito)
+  */
+ @Service
+ public class JwtService {
+@@ -26,10 +28,12 @@ public class JwtService {
+ 
+     private final JwtEncoder jwtEncoder;
+     private final JwtProperties properties;
++    private final ConsentService consentService;
+ 
+-    public JwtService(JwtEncoder jwtEncoder, JwtProperties properties) {
++    public JwtService(JwtEncoder jwtEncoder, JwtProperties properties, ConsentService consentService) {
+         this.jwtEncoder = jwtEncoder;
+         this.properties = properties;
++        this.consentService = consentService;
+     }
+ 
+     public String issue(User user) {
+@@ -42,6 +46,7 @@ public class JwtService {
+                 .claim("role", user.getRole().name())
+                 .claim("name", user.getName())
+                 .claim("mcp", user.isMustChangePassword())
++                .claim("tc", !consentService.hasAcceptedCurrent(user.getId()))
+                 .build();
+ 
+         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+diff --git a/backend/src/main/java/br/com/impactar/auth/dto/MeResponse.java b/backend/src/main/java/br/com/impactar/auth/dto/MeResponse.java
+index eb3219d..1bb2da2 100644
+--- a/backend/src/main/java/br/com/impactar/auth/dto/MeResponse.java
++++ b/backend/src/main/java/br/com/impactar/auth/dto/MeResponse.java
+@@ -12,10 +12,14 @@ public record MeResponse(
+         Role role,
+         boolean mustChangePassword,
+         String schoolName,
+-        String directorateName
++        String directorateName,
++        /** Versão vigente do termo de uso. */
++        String termsVersion,
++        /** true = já aceitou a versão vigente. */
++        boolean termsAccepted
+ ) {
+ 
+-    public static MeResponse from(User user) {
++    public static MeResponse from(User user, String termsVersion, boolean termsAccepted) {
+         return new MeResponse(
+                 user.getId(),
+                 user.getName(),
+@@ -23,6 +27,8 @@ public record MeResponse(
+                 user.getRole(),
+                 user.isMustChangePassword(),
+                 user.getSchoolName(),
+-                user.getDirectorateName());
++                user.getDirectorateName(),
++                termsVersion,
++                termsAccepted);
+     }
+ }
+diff --git a/backend/src/main/java/br/com/impactar/config/SecurityConfig.java b/backend/src/main/java/br/com/impactar/config/SecurityConfig.java
+index b20b265..2eb70b6 100644
+--- a/backend/src/main/java/br/com/impactar/config/SecurityConfig.java
++++ b/backend/src/main/java/br/com/impactar/config/SecurityConfig.java
+@@ -25,8 +25,11 @@ import org.springframework.security.web.SecurityFilterChain;
+ /**
+  * Autenticação stateless via JWT (cookie httpOnly ou header Authorization).
+  *
+- * Usuário com troca de senha pendente recebe apenas ROLE_PASSWORD_CHANGE_REQUIRED:
+- * só consegue chamar /auth/me, /auth/change-password, /auth/logout e /auth/logout-all.
++ * Primeiro acesso, nesta ordem (D5):
++ * 1. Termo pendente (claim tc): apenas ROLE_TERMS_ACCEPTANCE_REQUIRED.
++ *    Só chama /auth/me, /auth/terms/accept, /auth/logout e /auth/logout-all.
++ * 2. Troca de senha pendente (claim mcp): apenas ROLE_PASSWORD_CHANGE_REQUIRED.
++ *    Só chama /auth/me, /auth/terms/accept, /auth/change-password, /auth/logout e /auth/logout-all.
+  *
+  * CSRF desabilitado: cookie SameSite=Lax + API só aceita JSON
+  * (formulário de outro site não consegue enviar application/json sem preflight).
+@@ -36,6 +39,7 @@ import org.springframework.security.web.SecurityFilterChain;
+ public class SecurityConfig {
+ 
+     public static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
++    public static final String TERMS_ACCEPTANCE_REQUIRED = "TERMS_ACCEPTANCE_REQUIRED";
+ 
+     @Bean
+     SecurityFilterChain securityFilterChain(HttpSecurity http,
+@@ -59,7 +63,9 @@ public class SecurityConfig {
+                                 "/auth/reset-password", "/auth/reset-password/validate").permitAll()
+                         .requestMatchers(HttpMethod.GET, "/public/**").permitAll()
+                         .requestMatchers(HttpMethod.GET, "/auth/me").authenticated()
+-                        .requestMatchers(HttpMethod.POST, "/auth/change-password", "/auth/logout-all").authenticated()
++                        .requestMatchers(HttpMethod.POST, "/auth/terms/accept", "/auth/logout-all").authenticated()
++                        .requestMatchers(HttpMethod.POST, "/auth/change-password")
++                                .hasAnyRole(PASSWORD_CHANGE_REQUIRED, "ADMIN", "INSTRUCTOR", "STUDENT")
+                         .requestMatchers("/admin/**").hasRole("ADMIN")
+                         .requestMatchers("/instructor/**").hasAnyRole("ADMIN", "INSTRUCTOR")
+                         .anyRequest().hasAnyRole("ADMIN", "INSTRUCTOR", "STUDENT"))
+@@ -78,6 +84,9 @@ public class SecurityConfig {
+     }
+ 
+     private static Collection<GrantedAuthority> authoritiesFrom(Jwt jwt) {
++        if (Boolean.TRUE.equals(jwt.getClaimAsBoolean("tc"))) {
++            return List.of(new SimpleGrantedAuthority("ROLE_" + TERMS_ACCEPTANCE_REQUIRED));
++        }
+         if (Boolean.TRUE.equals(jwt.getClaimAsBoolean("mcp"))) {
+             return List.of(new SimpleGrantedAuthority("ROLE_" + PASSWORD_CHANGE_REQUIRED));
+         }
+diff --git a/backend/src/main/java/br/com/impactar/consent/ConsentService.java b/backend/src/main/java/br/com/impactar/consent/ConsentService.java
+new file mode 100644
+index 0000000..c380151
+--- /dev/null
++++ b/backend/src/main/java/br/com/impactar/consent/ConsentService.java
+@@ -0,0 +1,53 @@
++package br.com.impactar.consent;
++
++import java.time.Clock;
++import java.util.UUID;
++
++import br.com.impactar.shared.ApiException;
++
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++/**
++ * Consentimento LGPD (S2-04). O usuário precisa aceitar a versão vigente do termo
++ * antes de qualquer uso da plataforma (claim "tc" no JWT, ver JwtService e SecurityConfig).
++ */
++@Service
++public class ConsentService {
++
++    static final String OUTDATED_TERMS = "O termo de uso foi atualizado. Recarregue a página e leia a nova versão.";
++
++    private final UserConsentRepository repository;
++    private final TermsProperties properties;
++    private final Clock clock;
++
++    public ConsentService(UserConsentRepository repository, TermsProperties properties, Clock clock) {
++        this.repository = repository;
++        this.properties = properties;
++        this.clock = clock;
++    }
++
++    public String currentVersion() {
++        return properties.version();
++    }
++
++    @Transactional(readOnly = true)
++    public boolean hasAcceptedCurrent(UUID userId) {
++        return repository.existsByUserIdAndTermsVersion(userId, currentVersion());
++    }
++
++    /**
++     * Registra o aceite da versão vigente. Versão diferente (tela aberta antes de uma troca do termo) = 409.
++     * Aceite repetido da mesma versão é ignorado (idempotente: duplo clique, duas abas).
++     */
++    @Transactional
++    public void accept(UUID userId, String version, String userAgent) {
++        if (version == null || !currentVersion().equals(version.trim())) {
++            throw ApiException.conflict(OUTDATED_TERMS);
++        }
++        if (repository.existsByUserIdAndTermsVersion(userId, currentVersion())) {
++            return;
++        }
++        repository.save(new UserConsent(userId, currentVersion(), clock.instant(), userAgent));
++    }
++}
+diff --git a/backend/src/main/java/br/com/impactar/consent/TermsProperties.java b/backend/src/main/java/br/com/impactar/consent/TermsProperties.java
+new file mode 100644
+index 0000000..f099c2d
+--- /dev/null
++++ b/backend/src/main/java/br/com/impactar/consent/TermsProperties.java
+@@ -0,0 +1,12 @@
++package br.com.impactar.consent;
++
++import org.springframework.boot.context.properties.ConfigurationProperties;
++import org.springframework.boot.context.properties.bind.DefaultValue;
++
++/**
++ * Versão vigente do termo de uso e privacidade (ex.: "2026-12").
++ * Deve ser igual à TERMS_VERSION do front (src/content/termo-de-uso.tsx).
++ */
++@ConfigurationProperties(prefix = "app.terms")
++public record TermsProperties(@DefaultValue("2026-12") String version) {
++}
+diff --git a/backend/src/main/java/br/com/impactar/consent/UserConsent.java b/backend/src/main/java/br/com/impactar/consent/UserConsent.java
+new file mode 100644
+index 0000000..d678ac6
+--- /dev/null
++++ b/backend/src/main/java/br/com/impactar/consent/UserConsent.java
+@@ -0,0 +1,68 @@
++package br.com.impactar.consent;
++
++import java.time.Instant;
++import java.util.UUID;
++
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.GeneratedValue;
++import jakarta.persistence.GenerationType;
++import jakarta.persistence.Id;
++import jakarta.persistence.Table;
++
++/** Aceite de uma versão do termo. Imutável: é a prova do consentimento. */
++@Entity
++@Table(name = "user_consents")
++public class UserConsent {
++
++    static final int MAX_USER_AGENT = 255;
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.UUID)
++    private UUID id;
++
++    @Column(name = "user_id", nullable = false, updatable = false)
++    private UUID userId;
++
++    @Column(name = "terms_version", nullable = false, updatable = false, length = 20)
++    private String termsVersion;
++
++    @Column(name = "accepted_at", nullable = false, updatable = false)
++    private Instant acceptedAt;
++
++    @Column(name = "user_agent", length = MAX_USER_AGENT, updatable = false)
++    private String userAgent;
++
++    protected UserConsent() {
++        // JPA
++    }
++
++    public UserConsent(UUID userId, String termsVersion, Instant acceptedAt, String userAgent) {
++        this.userId = userId;
++        this.termsVersion = termsVersion;
++        this.acceptedAt = acceptedAt;
++        this.userAgent = userAgent == null || userAgent.length() <= MAX_USER_AGENT
++                ? userAgent
++                : userAgent.substring(0, MAX_USER_AGENT);
++    }
++
++    public UUID getId() {
++        return id;
++    }
++
++    public UUID getUserId() {
++        return userId;
++    }
++
++    public String getTermsVersion() {
++        return termsVersion;
++    }
++
++    public Instant getAcceptedAt() {
++        return acceptedAt;
++    }
++
++    public String getUserAgent() {
++        return userAgent;
++    }
++}
+diff --git a/backend/src/main/java/br/com/impactar/consent/UserConsentRepository.java b/backend/src/main/java/br/com/impactar/consent/UserConsentRepository.java
+new file mode 100644
+index 0000000..0580368
+--- /dev/null
++++ b/backend/src/main/java/br/com/impactar/consent/UserConsentRepository.java
+@@ -0,0 +1,11 @@
++package br.com.impactar.consent;
++
++import java.util.UUID;
++
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface UserConsentRepository extends JpaRepository<UserConsent, UUID> {
++
++    /** Coberto pelo índice da constraint uq_user_consents_user_version. */
++    boolean existsByUserIdAndTermsVersion(UUID userId, String termsVersion);
++}
+diff --git a/backend/src/main/java/br/com/impactar/consent/dto/AcceptTermsRequest.java b/backend/src/main/java/br/com/impactar/consent/dto/AcceptTermsRequest.java
+new file mode 100644
+index 0000000..0829186
+--- /dev/null
++++ b/backend/src/main/java/br/com/impactar/consent/dto/AcceptTermsRequest.java
+@@ -0,0 +1,11 @@
++package br.com.impactar.consent.dto;
++
++import jakarta.validation.constraints.NotBlank;
++import jakarta.validation.constraints.Size;
++
++public record AcceptTermsRequest(
++        @NotBlank(message = "Informe a versão do termo.")
++        @Size(max = 20, message = "Versão do termo inválida.")
++        String version
++) {
++}
+diff --git a/backend/src/main/resources/application.yml b/backend/src/main/resources/application.yml
+index 16d1b01..d79548a 100644
+--- a/backend/src/main/resources/application.yml
++++ b/backend/src/main/resources/application.yml
+@@ -47,6 +47,11 @@ app:
+   password-reset:
+     expiration: 10m                            # validade do link "esqueci minha senha"
+ 
++  # Termo de uso e privacidade (S2-04). Trocar a versão obriga todos a aceitar de novo.
++  # Precisa ser igual à TERMS_VERSION do front (src/content/termo-de-uso.tsx).
++  terms:
++    version: ${TERMS_VERSION:2026-12}
++
+   # Rate limiting (S1-08). Formato "quantidade/período" (s, m, h, d), janela fixa.
+   # Por IP folgado: professores da mesma escola saem pelo mesmo IP (NAT).
+   rate-limit:
+diff --git a/backend/src/main/resources/db/migration/V7__consentimento_termos.sql b/backend/src/main/resources/db/migration/V7__consentimento_termos.sql
+new file mode 100644
+index 0000000..74806f9
+--- /dev/null
++++ b/backend/src/main/resources/db/migration/V7__consentimento_termos.sql
+@@ -0,0 +1,18 @@
++-- =====================================================================
++-- V7 · Consentimento do termo de uso e privacidade (S2-04, LGPD)
++-- Um registro por usuário e versão do termo. O histórico nunca é apagado
++-- pela aplicação: é a prova do consentimento (data, versão e navegador).
++-- Versão atual: app.terms.version (TERMS_VERSION). Mudou a versão, todos aceitam de novo.
++-- =====================================================================
++
++CREATE TABLE user_consents (
++    id             UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
++    user_id        UUID         NOT NULL,
++    terms_version  VARCHAR(20)  NOT NULL,
++    accepted_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    user_agent     VARCHAR(255),
++
++    CONSTRAINT fk_user_consents_user
++        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
++    CONSTRAINT uq_user_consents_user_version UNIQUE (user_id, terms_version)
++);
+diff --git a/backend/src/test/java/br/com/impactar/auth/JwtServiceTest.java b/backend/src/test/java/br/com/impactar/auth/JwtServiceTest.java
+new file mode 100644
+index 0000000..6975b58
+--- /dev/null
++++ b/backend/src/test/java/br/com/impactar/auth/JwtServiceTest.java
+@@ -0,0 +1,70 @@
++package br.com.impactar.auth;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertFalse;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.when;
++
++import java.nio.charset.StandardCharsets;
++import java.time.Duration;
++import java.util.UUID;
++
++import javax.crypto.SecretKey;
++import javax.crypto.spec.SecretKeySpec;
++
++import br.com.impactar.config.JwtProperties;
++import br.com.impactar.consent.ConsentService;
++import br.com.impactar.user.Role;
++import br.com.impactar.user.User;
++import com.nimbusds.jose.jwk.source.ImmutableSecret;
++
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
++import org.springframework.security.oauth2.jwt.Jwt;
++import org.springframework.security.oauth2.jwt.JwtDecoder;
++import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
++import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
++import org.springframework.test.util.ReflectionTestUtils;
++
++class JwtServiceTest {
++
++    private static final SecretKey KEY =
++            new SecretKeySpec("x".repeat(32).getBytes(StandardCharsets.UTF_8), "HmacSHA256");
++    private static final JwtProperties PROPERTIES = new JwtProperties("x".repeat(32), Duration.ofMinutes(15),
++            "impactar_token", false, Duration.ofDays(7), "impactar_refresh", Duration.ofSeconds(10));
++
++    private final ConsentService consentService = mock(ConsentService.class);
++    private final JwtService jwtService =
++            new JwtService(new NimbusJwtEncoder(new ImmutableSecret<>(KEY)), PROPERTIES, consentService);
++    private final JwtDecoder decoder = NimbusJwtDecoder.withSecretKey(KEY).macAlgorithm(MacAlgorithm.HS256).build();
++
++    private User user;
++
++    @BeforeEach
++    void setUp() {
++        user = new User("Ana", "ana@sp.gov.br", "hash", Role.STUDENT);
++        ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
++    }
++
++    @Test
++    void pendingTermsSetsTcClaim() {
++        when(consentService.hasAcceptedCurrent(user.getId())).thenReturn(false);
++
++        Jwt jwt = decoder.decode(jwtService.issue(user));
++
++        assertTrue(jwt.getClaimAsBoolean("tc"));
++        assertTrue(jwt.getClaimAsBoolean("mcp"));
++        assertEquals(user.getId().toString(), jwt.getSubject());
++    }
++
++    @Test
++    void acceptedTermsClearsTcClaim() {
++        when(consentService.hasAcceptedCurrent(user.getId())).thenReturn(true);
++
++        Jwt jwt = decoder.decode(jwtService.issue(user));
++
++        assertFalse(jwt.getClaimAsBoolean("tc"));
++    }
++}
+diff --git a/backend/src/test/java/br/com/impactar/config/SecurityConfigAuthoritiesTest.java b/backend/src/test/java/br/com/impactar/config/SecurityConfigAuthoritiesTest.java
+new file mode 100644
+index 0000000..f3cedd0
+--- /dev/null
++++ b/backend/src/test/java/br/com/impactar/config/SecurityConfigAuthoritiesTest.java
+@@ -0,0 +1,43 @@
++package br.com.impactar.config;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++
++import java.util.List;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.security.core.GrantedAuthority;
++import org.springframework.security.oauth2.jwt.Jwt;
++import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
++
++/** Primeiro acesso (D5): termo pendente bloqueia antes da troca de senha. */
++class SecurityConfigAuthoritiesTest {
++
++    private final JwtAuthenticationConverter converter = new SecurityConfig().jwtAuthenticationConverter();
++
++    private List<String> authorities(boolean tc, boolean mcp) {
++        Jwt jwt = Jwt.withTokenValue("token")
++                .header("alg", "HS256")
++                .subject("user")
++                .claim("role", "STUDENT")
++                .claim("tc", tc)
++                .claim("mcp", mcp)
++                .build();
++        return converter.convert(jwt).getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
++    }
++
++    @Test
++    void pendingTermsComesFirst() {
++        assertEquals(List.of("ROLE_TERMS_ACCEPTANCE_REQUIRED"), authorities(true, true));
++        assertEquals(List.of("ROLE_TERMS_ACCEPTANCE_REQUIRED"), authorities(true, false));
++    }
++
++    @Test
++    void passwordChangeAfterTerms() {
++        assertEquals(List.of("ROLE_PASSWORD_CHANGE_REQUIRED"), authorities(false, true));
++    }
++
++    @Test
++    void regularRoleWhenNothingPending() {
++        assertEquals(List.of("ROLE_STUDENT"), authorities(false, false));
++    }
++}
+diff --git a/backend/src/test/java/br/com/impactar/consent/ConsentServiceTest.java b/backend/src/test/java/br/com/impactar/consent/ConsentServiceTest.java
+new file mode 100644
+index 0000000..5f2dfbd
+--- /dev/null
++++ b/backend/src/test/java/br/com/impactar/consent/ConsentServiceTest.java
+@@ -0,0 +1,86 @@
++package br.com.impactar.consent;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertFalse;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.when;
++
++import java.time.Clock;
++import java.time.Instant;
++import java.time.ZoneOffset;
++import java.util.UUID;
++
++import br.com.impactar.shared.ApiException;
++
++import org.junit.jupiter.api.Test;
++import org.mockito.ArgumentCaptor;
++import org.springframework.http.HttpStatus;
++
++class ConsentServiceTest {
++
++    private static final Instant NOW = Instant.parse("2026-12-14T12:00:00Z");
++    private static final UUID USER = UUID.randomUUID();
++
++    private final UserConsentRepository repository = mock(UserConsentRepository.class);
++
++    private ConsentService service(String currentVersion) {
++        return new ConsentService(repository, new TermsProperties(currentVersion), Clock.fixed(NOW, ZoneOffset.UTC));
++    }
++
++    @Test
++    void acceptStoresVersionDateAndUserAgent() {
++        service("2026-12").accept(USER, "2026-12", "Firefox");
++
++        ArgumentCaptor<UserConsent> saved = ArgumentCaptor.forClass(UserConsent.class);
++        verify(repository).save(saved.capture());
++        assertEquals(USER, saved.getValue().getUserId());
++        assertEquals("2026-12", saved.getValue().getTermsVersion());
++        assertEquals(NOW, saved.getValue().getAcceptedAt());
++        assertEquals("Firefox", saved.getValue().getUserAgent());
++    }
++
++    @Test
++    void acceptOfOutdatedVersionIsConflict() {
++        ApiException ex = assertThrows(ApiException.class, () -> service("2027-01").accept(USER, "2026-12", "ua"));
++
++        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
++        verify(repository, never()).save(any());
++    }
++
++    @Test
++    void acceptWithoutVersionIsConflict() {
++        assertThrows(ApiException.class, () -> service("2026-12").accept(USER, null, "ua"));
++        verify(repository, never()).save(any());
++    }
++
++    @Test
++    void repeatedAcceptIsIgnored() {
++        when(repository.existsByUserIdAndTermsVersion(USER, "2026-12")).thenReturn(true);
++
++        service("2026-12").accept(USER, "2026-12", "ua");
++
++        verify(repository, never()).save(any());
++    }
++
++    @Test
++    void newVersionRequiresNewAcceptance() {
++        when(repository.existsByUserIdAndTermsVersion(USER, "2026-12")).thenReturn(true);
++
++        assertTrue(service("2026-12").hasAcceptedCurrent(USER));
++        assertFalse(service("2027-01").hasAcceptedCurrent(USER));
++    }
++
++    @Test
++    void longUserAgentIsTruncated() {
++        service("2026-12").accept(USER, "2026-12", "a".repeat(600));
++
++        ArgumentCaptor<UserConsent> saved = ArgumentCaptor.forClass(UserConsent.class);
++        verify(repository).save(saved.capture());
++        assertEquals(UserConsent.MAX_USER_AGENT, saved.getValue().getUserAgent().length());
++    }
++}
+diff --git a/frontend/src/app/(auth)/login/page.tsx b/frontend/src/app/(auth)/login/page.tsx
+index 681f2ff..97be5cd 100644
+--- a/frontend/src/app/(auth)/login/page.tsx
++++ b/frontend/src/app/(auth)/login/page.tsx
+@@ -14,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
+ import { Input } from "@/components/ui/input";
+ import { Label } from "@/components/ui/label";
+ import { getErrorMessage } from "@/lib/api";
+-import { CHANGE_PASSWORD_PATH, homeFor, safeNextPath } from "@/lib/auth";
++import { CHANGE_PASSWORD_PATH, TERMS_PATH, homeFor, safeNextPath } from "@/lib/auth";
+ import { authService } from "@/services/auth-service";
+ 
+ const loginSchema = z.object({
+@@ -37,6 +37,10 @@ export default function LoginPage() {
+       const me = await authService.login(values.email, values.password);
+       setRedirecting(true);
+ 
++      if (!me.termsAccepted) {
++        window.location.assign(TERMS_PATH);
++        return;
++      }
+       if (me.mustChangePassword) {
+         window.location.assign(CHANGE_PASSWORD_PATH);
+         return;
+diff --git a/frontend/src/app/layout.tsx b/frontend/src/app/layout.tsx
+index 3bb6008..4316999 100644
+--- a/frontend/src/app/layout.tsx
++++ b/frontend/src/app/layout.tsx
+@@ -1,6 +1,7 @@
+ import type { Metadata } from "next";
+ import { Geist, Geist_Mono } from "next/font/google";
+ 
++import { SiteFooter } from "@/components/site-footer";
+ import { Toaster } from "@/components/ui/sonner";
+ 
+ import "./globals.css";
+@@ -29,6 +30,7 @@ export default function RootLayout({
+     <html lang="pt-BR">
+       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+         {children}
++        <SiteFooter />
+         <Toaster richColors position="top-right" />
+       </body>
+     </html>
+diff --git a/frontend/src/app/termos/page.tsx b/frontend/src/app/termos/page.tsx
+new file mode 100644
+index 0000000..0d09a20
+--- /dev/null
++++ b/frontend/src/app/termos/page.tsx
+@@ -0,0 +1,29 @@
++import type { Metadata } from "next";
++
++import { AcceptTermsForm } from "@/components/terms/accept-terms-form";
++import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
++import { TERMS_UPDATED_AT, TERMS_VERSION, TermsContent } from "@/content/termo-de-uso";
++
++export const metadata: Metadata = {
++  title: "Termo de uso e privacidade · impactar",
++};
++
++/** Texto renderizado no servidor; o aceite (quando pendente) é o único trecho client-side. */
++export default function TermsPage() {
++  return (
++    <main className="min-h-screen bg-muted/40 px-4 py-10">
++      <Card className="mx-auto w-full max-w-2xl">
++        <CardHeader>
++          <CardTitle className="text-2xl">Termo de uso e privacidade</CardTitle>
++          <CardDescription>
++            Versão {TERMS_VERSION} · atualizado em {TERMS_UPDATED_AT}. Leia com atenção antes de continuar.
++          </CardDescription>
++        </CardHeader>
++        <CardContent className="space-y-6">
++          <TermsContent />
++          <AcceptTermsForm />
++        </CardContent>
++      </Card>
++    </main>
++  );
++}
+diff --git a/frontend/src/components/site-footer.tsx b/frontend/src/components/site-footer.tsx
+new file mode 100644
+index 0000000..b77ccd0
+--- /dev/null
++++ b/frontend/src/components/site-footer.tsx
+@@ -0,0 +1,17 @@
++import Link from "next/link";
++
++import { TERMS_PATH } from "@/lib/auth";
++
++/** Rodapé global. /termos exige login (o proxy leva ao login e volta para cá). */
++export function SiteFooter() {
++  return (
++    <footer className="border-t bg-background">
++      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted-foreground">
++        <span>impactar · Formação docente</span>
++        <Link href={TERMS_PATH} className="hover:text-foreground hover:underline">
++          Termo de uso e privacidade
++        </Link>
++      </div>
++    </footer>
++  );
++}
+diff --git a/frontend/src/components/terms/accept-terms-form.tsx b/frontend/src/components/terms/accept-terms-form.tsx
+new file mode 100644
+index 0000000..13b72cc
+--- /dev/null
++++ b/frontend/src/components/terms/accept-terms-form.tsx
+@@ -0,0 +1,78 @@
++"use client";
++
++import { useEffect, useState } from "react";
++import Link from "next/link";
++import { toast } from "sonner";
++
++import { LogoutButton } from "@/components/logout-button";
++import { Button, buttonVariants } from "@/components/ui/button";
++import { TERMS_VERSION } from "@/content/termo-de-uso";
++import { getErrorMessage, getErrorStatus } from "@/lib/api";
++import { CHANGE_PASSWORD_PATH, homeFor } from "@/lib/auth";
++import { authService } from "@/services/auth-service";
++import type { Me } from "@/types/auth";
++
++/**
++ * Aceite do termo. Aparece só se o termo vigente estiver pendente;
++ * quem já aceitou vê apenas o link de volta (página em modo leitura).
++ */
++export function AcceptTermsForm() {
++  const [me, setMe] = useState<Me | null>(null);
++  const [agreed, setAgreed] = useState(false);
++  const [submitting, setSubmitting] = useState(false);
++  const [redirecting, setRedirecting] = useState(false);
++
++  useEffect(() => {
++    authService.me().then(setMe).catch(() => undefined);
++  }, []);
++
++  async function handleAccept() {
++    setSubmitting(true);
++    try {
++      const updated = await authService.acceptTerms(TERMS_VERSION);
++      setRedirecting(true);
++      window.location.assign(updated.mustChangePassword ? CHANGE_PASSWORD_PATH : homeFor(updated.role));
++    } catch (error) {
++      // 409: o termo mudou depois que a página foi aberta (ou front e back com versões diferentes)
++      toast.error(getErrorMessage(error));
++      if (getErrorStatus(error) === 409) setAgreed(false);
++    } finally {
++      setSubmitting(false);
++    }
++  }
++
++  if (!me) return null;
++
++  if (me.termsAccepted) {
++    return (
++      <div className="flex justify-end">
++        <Link href={homeFor(me.role)} className={buttonVariants({ variant: "outline" })}>
++          Voltar
++        </Link>
++      </div>
++    );
++  }
++
++  const busy = submitting || redirecting;
++
++  return (
++    <div className="space-y-4 border-t pt-6">
++      <label className="flex items-start gap-3 text-sm">
++        <input
++          type="checkbox"
++          className="mt-0.5 size-4 accent-primary"
++          checked={agreed}
++          onChange={(event) => setAgreed(event.target.checked)}
++          disabled={busy}
++        />
++        <span>Li e concordo com o termo de uso e a política de privacidade.</span>
++      </label>
++      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
++        <LogoutButton />
++        <Button onClick={handleAccept} disabled={!agreed || busy}>
++          {busy ? "Salvando..." : "Aceitar e continuar"}
++        </Button>
++      </div>
++    </div>
++  );
++}
+diff --git a/frontend/src/content/termo-de-uso.tsx b/frontend/src/content/termo-de-uso.tsx
+new file mode 100644
+index 0000000..a9c1052
+--- /dev/null
++++ b/frontend/src/content/termo-de-uso.tsx
+@@ -0,0 +1,89 @@
++/**
++ * Termo de uso e privacidade (S2-04).
++ *
++ * ⚠️ TEXTO PROVISÓRIO, pendente de validação do jurídico. Usar só em homologação.
++ *
++ * Para publicar uma nova versão do termo:
++ * 1. Altere o texto abaixo e a TERMS_VERSION (formato AAAA-MM).
++ * 2. Use o mesmo valor na variável TERMS_VERSION do back-end (Render).
++ * 3. Publique front e back juntos. Todos os usuários aceitam de novo no próximo acesso.
++ */
++export const TERMS_VERSION = "2026-12";
++export const TERMS_UPDATED_AT = "14/12/2026";
++
++export function TermsContent() {
++  return (
++    <div className="space-y-6 text-sm leading-relaxed text-foreground [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:text-muted-foreground [&_ul]:space-y-1 [&_ul]:text-muted-foreground">
++      <section className="space-y-2">
++        <h2>1. Sobre a plataforma</h2>
++        <p>
++          A impactar é uma plataforma de formação continuada destinada a professores da rede estadual de
++          ensino de São Paulo. As contas são criadas pela administração da plataforma e são pessoais e
++          intransferíveis.
++        </p>
++      </section>
++
++      <section className="space-y-2">
++        <h2>2. Dados pessoais tratados</h2>
++        <ul>
++          <li>Identificação: nome, e-mail e ID funcional.</li>
++          <li>Vínculo: diretoria de ensino e escola.</li>
++          <li>Uso da plataforma: cursos e trilhas, progresso nas aulas, anotações e certificados emitidos.</li>
++          <li>Segurança: data e hora de acesso e identificação do navegador.</li>
++        </ul>
++        <p>Não coletamos CPF nem dados pessoais sensíveis.</p>
++      </section>
++
++      <section className="space-y-2">
++        <h2>3. Finalidades</h2>
++        <ul>
++          <li>Permitir o acesso aos cursos e registrar o progresso de cada professor.</li>
++          <li>Emitir e validar certificados de conclusão.</li>
++          <li>Enviar comunicações sobre a conta, como acesso inicial e redefinição de senha.</li>
++          <li>Acompanhar a formação da rede pela administração, de forma individual ou agregada.</li>
++          <li>Garantir a segurança da plataforma e prevenir acessos indevidos.</li>
++        </ul>
++      </section>
++
++      <section className="space-y-2">
++        <h2>4. Compartilhamento</h2>
++        <p>
++          Os dados são acessados pela administração da plataforma e por prestadores de serviço necessários
++          ao funcionamento (hospedagem, envio de e-mails e monitoramento de erros). Alguns desses prestadores
++          podem armazenar dados fora do Brasil, com as garantias previstas na LGPD. Os dados não são vendidos
++          nem usados para publicidade.
++        </p>
++        <p>
++          O código de validação do certificado permite que terceiros confirmem sua autenticidade, exibindo o
++          nome do professor, o curso e a data de conclusão.
++        </p>
++      </section>
++
++      <section className="space-y-2">
++        <h2>5. Seus direitos</h2>
++        <p>
++          Nos termos da Lei nº 13.709/2018 (LGPD), você pode solicitar confirmação, acesso, correção,
++          anonimização ou eliminação dos seus dados, além de informações sobre o compartilhamento. Os pedidos
++          devem ser feitos ao encarregado pelo tratamento de dados: <strong>[contato a definir]</strong>.
++        </p>
++      </section>
++
++      <section className="space-y-2">
++        <h2>6. Responsabilidades do usuário</h2>
++        <ul>
++          <li>Manter a senha em sigilo e não compartilhar a conta.</li>
++          <li>Usar os materiais dos cursos apenas para fins de formação.</li>
++          <li>Não inserir dados pessoais de terceiros, como de alunos, nas anotações.</li>
++        </ul>
++      </section>
++
++      <section className="space-y-2">
++        <h2>7. Guarda e alterações</h2>
++        <p>
++          Os dados são mantidos enquanto a conta estiver ativa e pelo prazo exigido pela legislação aplicável.
++          Este termo pode ser atualizado. Nesse caso, um novo aceite será solicitado no próximo acesso.
++        </p>
++      </section>
++    </div>
++  );
++}
+diff --git a/frontend/src/lib/auth.ts b/frontend/src/lib/auth.ts
+index 39e442e..c92d5d3 100644
+--- a/frontend/src/lib/auth.ts
++++ b/frontend/src/lib/auth.ts
+@@ -5,6 +5,7 @@ export const AUTH_COOKIE = "impactar_token";
+ export const REFRESH_COOKIE = "impactar_refresh";
+ export const LOGIN_PATH = "/login";
+ export const CHANGE_PASSWORD_PATH = "/alterar-senha";
++export const TERMS_PATH = "/termos";
+ 
+ const HOME_BY_ROLE: Record<Role, string> = {
+   ADMIN: "/admin",
+@@ -44,6 +45,7 @@ export function decodeToken(token: string): SessionPayload | null {
+       role: data.role,
+       name: data.name ?? "",
+       mcp: data.mcp === true,
++      tc: data.tc === true,
+       exp: data.exp,
+     };
+   } catch {
+diff --git a/frontend/src/proxy.ts b/frontend/src/proxy.ts
+index 5cb2200..b05f53f 100644
+--- a/frontend/src/proxy.ts
++++ b/frontend/src/proxy.ts
+@@ -6,6 +6,7 @@ import {
+   CHANGE_PASSWORD_PATH,
+   LOGIN_PATH,
+   REFRESH_COOKIE,
++  TERMS_PATH,
+   decodeToken,
+   homeFor,
+ } from "@/lib/auth";
+@@ -91,9 +92,14 @@ function route(request: NextRequest, session: SessionPayload | null): URL | null
+     return loginUrl;
+   }
+ 
+-  // Primeiro acesso: troca de senha obrigatória.
++  // Primeiro acesso (D5): 1º aceitar o termo, 2º trocar a senha.
++  if (session.tc) {
++    return pathname === TERMS_PATH ? null : new URL(TERMS_PATH, request.url);
++  }
+   if (session.mcp) {
+-    return pathname === CHANGE_PASSWORD_PATH ? null : new URL(CHANGE_PASSWORD_PATH, request.url);
++    // /termos continua legível durante a troca de senha (só leitura).
++    if (pathname === CHANGE_PASSWORD_PATH || pathname === TERMS_PATH) return null;
++    return new URL(CHANGE_PASSWORD_PATH, request.url);
+   }
+ 
+   const home = new URL(homeFor(session.role), request.url);
+diff --git a/frontend/src/services/auth-service.ts b/frontend/src/services/auth-service.ts
+index c63ce0f..edec632 100644
+--- a/frontend/src/services/auth-service.ts
++++ b/frontend/src/services/auth-service.ts
+@@ -26,6 +26,12 @@ export const authService = {
+     return data;
+   },
+ 
++  /** Aceita o termo vigente. 409 = o termo mudou depois que a página foi aberta. */
++  async acceptTerms(version: string): Promise<Me> {
++    const { data } = await api.post<Me>("/auth/terms/accept", { version });
++    return data;
++  },
++
+   async updateProfile(name: string): Promise<Me> {
+     const { data } = await api.put<Me>("/auth/profile", { name });
+     return data;
+diff --git a/frontend/src/types/auth.ts b/frontend/src/types/auth.ts
+index b9a82dd..10628af 100644
+--- a/frontend/src/types/auth.ts
++++ b/frontend/src/types/auth.ts
+@@ -9,6 +9,10 @@ export interface Me {
+   /** null enquanto o usuário não estiver vinculado a uma escola. */
+   schoolName: string | null;
+   directorateName: string | null;
++  /** Versão vigente do termo de uso e privacidade. */
++  termsVersion: string;
++  /** false = precisa aceitar o termo vigente antes de usar a plataforma. */
++  termsAccepted: boolean;
+ }
+ 
+ /** Claims do JWT emitido pelo backend. */
+@@ -17,5 +21,7 @@ export interface SessionPayload {
+   role: Role;
+   name: string;
+   mcp: boolean;
++  /** Termo de uso vigente ainda não aceito. */
++  tc: boolean;
+   exp: number;
+ }

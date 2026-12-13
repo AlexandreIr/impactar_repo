@@ -14,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getErrorMessage } from "@/lib/api";
-import { CHANGE_PASSWORD_PATH, homeFor, safeNextPath } from "@/lib/auth";
+import { CHANGE_PASSWORD_PATH, TERMS_PATH, homeFor, safeNextPath } from "@/lib/auth";
 import { authService } from "@/services/auth-service";
 
 const loginSchema = z.object({
@@ -37,6 +37,10 @@ export default function LoginPage() {
       const me = await authService.login(values.email, values.password);
       setRedirecting(true);
 
+      if (!me.termsAccepted) {
+        window.location.assign(TERMS_PATH);
+        return;
+      }
       if (me.mustChangePassword) {
         window.location.assign(CHANGE_PASSWORD_PATH);
         return;
