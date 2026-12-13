@@ -32,6 +32,8 @@ public class RefreshTokenService {
     private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
     private static final String INVALID_SESSION = "Sessão expirada. Faça login novamente.";
     private static final Duration KEEP_EXPIRED = Duration.ofDays(30);
+    /** Limite de saltos ao seguir a cadeia de rotação (dentro de 10 s, na prática são 1 ou 2). */
+    private static final int MAX_CHAIN = 20;
 
     /** Resultado da rotação: usuário (para o novo JWT) e o novo refresh bruto (para o cookie). */
     public record Rotation(User user, String refreshToken) {
@@ -76,6 +78,13 @@ public class RefreshTokenService {
         }
 
         boolean concurrentRotation = current.isRecentlyRotated(now, properties.refreshReuseGrace());
+        if (concurrentRotation && sessionEnded(current)) {
+            // Rotacionado há pouco, mas a sessão foi encerrada depois (logout, reset de senha, desativação).
+            int revoked = repository.revokeAllActive(current.getUserId(), now);
+            log.warn("Refresh token reutilizado após encerramento da sessão (usuário {}): {} sessão(ões) revogada(s)",
+                    current.getUserId(), revoked);
+            throw ApiException.unauthorized(INVALID_SESSION);
+        }
         if (current.isRevoked() && !concurrentRotation) {
             int revoked = repository.revokeAllActive(current.getUserId(), now);
             log.warn("Refresh token revogado reutilizado (usuário {}): {} sessão(ões) revogada(s)",
@@ -133,6 +142,27 @@ public class RefreshTokenService {
     }
 
     private record Created(RefreshToken token, String raw) {
+    }
+
+    /**
+     * Segue a cadeia de rotação a partir do token informado até o mais recente.
+     * true = a sessão foi encerrada (último token revogado sem sucessor, ou cadeia quebrada);
+     * false = a sessão segue ativa, só foi renovada (ex.: proxy.ts e axios renovando juntos).
+     */
+    private boolean sessionEnded(RefreshToken token) {
+        RefreshToken cursor = token;
+        for (int i = 0; i < MAX_CHAIN; i++) {
+            UUID next = cursor.getReplacedBy();
+            if (next == null) {
+                return cursor.isRevoked();
+            }
+            Optional<RefreshToken> successor = repository.findById(next);
+            if (successor.isEmpty()) {
+                return true;
+            }
+            cursor = successor.get();
+        }
+        return true;
     }
 
     private Created create(UUID userId, String userAgent, Instant now) {

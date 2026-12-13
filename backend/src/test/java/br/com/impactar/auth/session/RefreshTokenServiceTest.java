@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -60,6 +61,9 @@ class RefreshTokenServiceTest {
         });
         when(repository.findForUpdate(anyString())).thenAnswer(inv -> Optional.ofNullable(byHash.get(inv.getArgument(0))));
         when(repository.findByTokenHash(anyString())).thenAnswer(inv -> Optional.ofNullable(byHash.get(inv.getArgument(0))));
+        when(repository.findById(any(UUID.class))).thenAnswer(inv -> byHash.values().stream()
+                .filter(token -> inv.getArgument(0).equals(token.getId()))
+                .findFirst());
     }
 
     private RefreshTokenService at(Instant now) {
@@ -120,6 +124,31 @@ class RefreshTokenServiceTest {
 
         assertSame(user, tab2.user());
         verify(repository, never()).revokeAllActive(any(), any());
+    }
+
+    @Test
+    void reuseWithinGraceAfterChainedRotationIsAccepted() {
+        String first = at(T0).issue(user.getId(), "ua");
+        String second = at(T0).rotate(first, "ua").refreshToken();     // aba 1
+        at(T0.plusSeconds(3)).rotate(second, "ua");                     // aba 1 renova de novo
+
+        RefreshTokenService.Rotation tab2 = at(T0.plusSeconds(5)).rotate(first, "ua");   // aba 2, cookie antigo
+
+        assertSame(user, tab2.user());
+        verify(repository, never()).revokeAllActive(any(), any());
+    }
+
+    @Test
+    void reuseWithinGraceAfterSessionEndedIsRejected() {
+        String first = at(T0).issue(user.getId(), "ua");
+        String second = at(T0).rotate(first, "ua").refreshToken();
+        stored(second).revoke(T0.plusSeconds(2));                       // reset de senha / revokeAll
+
+        ApiException ex = assertThrows(ApiException.class, () -> at(T0.plusSeconds(5)).rotate(first, "ua"));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatus());
+        verify(repository).revokeAllActive(user.getId(), T0.plusSeconds(5));
+        verify(repository, times(2)).save(any(RefreshToken.class));      // issue + 1ª rotação; nenhuma sessão nova
     }
 
     @Test
