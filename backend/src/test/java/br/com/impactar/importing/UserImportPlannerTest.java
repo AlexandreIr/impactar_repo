@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 
 class UserImportPlannerTest {
 
-    private static final String HEADER = "nome;email;id_funcional;perfil;diretoria;escola\n";
+    private static final String HEADER = "nome;email;id_funcional;diretoria;escola\n";
     private static final UUID SCHOOL_A = UUID.randomUUID();
     private static final UUID SCHOOL_B = UUID.randomUUID();
 
@@ -44,7 +44,7 @@ class UserImportPlannerTest {
 
     @Test
     void newUserWithSchoolAndDefaultRole() {
-        UserImportPlanner.Plan plan = plan("  Maria  da Silva ; Maria@SP.gov.br ;12345-6;;norte 1;ee a\n");
+        UserImportPlanner.Plan plan = plan("  Maria  da Silva ; Maria@SP.gov.br ;12345-6;norte 1;ee a\n");
 
         assertEquals(ImportStatus.NEW, only(plan).status());
         UserImportPlanner.NewUser user = plan.newUsers().get(0);
@@ -56,39 +56,54 @@ class UserImportPlannerTest {
     }
 
     @Test
-    void roleAndEmptyOptionalFields() {
-        UserImportPlanner.Plan plan = plan("João Lima;joao@sp.gov.br;;instrutor;;\n");
+    void emptyOptionalFields() {
+        UserImportPlanner.Plan plan = plan("João Lima;joao@sp.gov.br;;;\n");
 
         assertEquals(ImportStatus.NEW, only(plan).status());
-        assertEquals(Role.INSTRUCTOR, plan.newUsers().get(0).role());
+        assertEquals(Role.STUDENT, plan.newUsers().get(0).role());
         assertNull(plan.newUsers().get(0).functionalId());
         assertNull(plan.newUsers().get(0).schoolId());
     }
 
     @Test
     void fieldValidations() {
-        assertEquals(ImportStatus.ERROR, only(plan("Jo;jo@sp.gov.br;;;;\n")).status());
-        assertEquals(ImportStatus.ERROR, only(plan("Joana;sem-arroba;;;;\n")).status());
-        assertEquals(ImportStatus.ERROR, only(plan("Joana;;;;;\n")).status());
-        assertEquals(ImportStatus.ERROR, only(plan("Joana;j@sp.gov.br;1,23E+08;;;\n")).status());
-        assertEquals(ImportStatus.ERROR, only(plan("Joana;j@sp.gov.br;" + "1".repeat(31) + ";;;\n")).status());
-        assertEquals(ImportStatus.ERROR, only(plan("Joana;j@sp.gov.br;;PROFESSOR;;\n")).status());
+        assertEquals(ImportStatus.ERROR, only(plan("Jo;jo@sp.gov.br;;;\n")).status());
+        assertEquals(ImportStatus.ERROR, only(plan("Joana;sem-arroba;;;\n")).status());
+        assertEquals(ImportStatus.ERROR, only(plan("Joana;;;;\n")).status());
+        assertEquals(ImportStatus.ERROR, only(plan("Joana;j@sp.gov.br;1,23E+08;;\n")).status());
+        assertEquals(ImportStatus.ERROR, only(plan("Joana;j@sp.gov.br;" + "1".repeat(31) + ";;\n")).status());
+    }
+
+    /** Segurança: a planilha nunca cria INSTRUTOR ou ADMIN, mesmo com uma coluna "perfil" no arquivo. */
+    @Test
+    void roleColumnIsIgnoredAndEveryNewUserIsStudent() {
+        CsvTable table = CsvReader.read("""
+                nome;email;id_funcional;perfil;diretoria;escola
+                Ana Souza;ana@sp.gov.br;;ADMIN;;
+                Bia Lima;bia@sp.gov.br;;INSTRUTOR;;
+                """.getBytes(StandardCharsets.UTF_8), UserImportPlanner.COLUMNS);
+
+        UserImportPlanner.Plan plan = UserImportPlanner.plan(table, existing(Map.of(), Map.of()));
+
+        assertEquals(2, plan.newUsers().size());
+        assertTrue(plan.newUsers().stream().allMatch(user -> user.role() == Role.STUDENT));
+        assertTrue(plan.rows().stream().noneMatch(row -> row.values().containsKey("perfil")));
     }
 
     @Test
     void schoolValidations() {
-        assertEquals(ImportStatus.ERROR, only(plan("Joana;j@sp.gov.br;;;Norte 1;\n")).status());
-        assertEquals(ImportStatus.ERROR, only(plan("Joana;j@sp.gov.br;;;;EE A\n")).status());
-        assertTrue(only(plan("Joana;j@sp.gov.br;;;Sul;EE A\n")).message().contains("Diretoria não cadastrada"));
-        assertTrue(only(plan("Joana;j@sp.gov.br;;;Norte 1;EE Z\n")).message().contains("Escola não encontrada"));
+        assertEquals(ImportStatus.ERROR, only(plan("Joana;j@sp.gov.br;;Norte 1;\n")).status());
+        assertEquals(ImportStatus.ERROR, only(plan("Joana;j@sp.gov.br;;;EE A\n")).status());
+        assertTrue(only(plan("Joana;j@sp.gov.br;;Sul;EE A\n")).message().contains("Diretoria não cadastrada"));
+        assertTrue(only(plan("Joana;j@sp.gov.br;;Norte 1;EE Z\n")).message().contains("Escola não encontrada"));
     }
 
     @Test
     void duplicatesInFile() {
         UserImportPlanner.Plan plan = plan("""
-                Ana Souza;ana@sp.gov.br;111;;;
-                Ana Outra;ANA@sp.gov.br;222;;;
-                Bia Lima;bia@sp.gov.br;111;;;
+                Ana Souza;ana@sp.gov.br;111;;
+                Ana Outra;ANA@sp.gov.br;222;;
+                Bia Lima;bia@sp.gov.br;111;;
                 """);
 
         assertEquals(ImportStatus.NEW, plan.rows().get(0).status());
@@ -99,7 +114,7 @@ class UserImportPlannerTest {
 
     @Test
     void functionalIdOfAnotherUserIsRejected() {
-        UserImportPlanner.Plan plan = plan("Ana Souza;ana@sp.gov.br;111;;;\n",
+        UserImportPlanner.Plan plan = plan("Ana Souza;ana@sp.gov.br;111;;\n",
                 existing(Map.of(), Map.of("111", "outra@sp.gov.br")));
 
         assertTrue(only(plan).message().contains("outro usuário"));
@@ -112,7 +127,7 @@ class UserImportPlannerTest {
                 Map.of("ana@sp.gov.br", new UserImportPlanner.ExistingUser(id, "ana@sp.gov.br", "111", SCHOOL_A)),
                 Map.of("111", "ana@sp.gov.br"));
 
-        UserImportPlanner.Plan plan = plan("Outro Nome;ana@sp.gov.br;222;ADMIN;Norte 1;EE B\n", existing);
+        UserImportPlanner.Plan plan = plan("Outro Nome;ana@sp.gov.br;222;Norte 1;EE B\n", existing);
 
         assertEquals(ImportStatus.UPDATE, only(plan).status());
         assertTrue(plan.newUsers().isEmpty());
@@ -126,8 +141,8 @@ class UserImportPlannerTest {
                 Map.of("ana@sp.gov.br", new UserImportPlanner.ExistingUser(id, "ana@sp.gov.br", "111", SCHOOL_A)),
                 Map.of("111", "ana@sp.gov.br"));
 
-        assertEquals(ImportStatus.UNCHANGED, only(plan("Ana Souza;ana@sp.gov.br;111;;Norte 1;EE A\n", existing)).status());
-        assertEquals(ImportStatus.UNCHANGED, only(plan("Ana Souza;ana@sp.gov.br;;;;\n", existing)).status());
+        assertEquals(ImportStatus.UNCHANGED, only(plan("Ana Souza;ana@sp.gov.br;111;Norte 1;EE A\n", existing)).status());
+        assertEquals(ImportStatus.UNCHANGED, only(plan("Ana Souza;ana@sp.gov.br;;;\n", existing)).status());
     }
 
     @Test
@@ -137,7 +152,7 @@ class UserImportPlannerTest {
                 Map.of("ana@sp.gov.br", new UserImportPlanner.ExistingUser(id, "ana@sp.gov.br", null, null)),
                 Map.of());
 
-        UserImportPlanner.Plan plan = plan("Ana Souza;ana@sp.gov.br;;;Norte 1;EE A\n", existing);
+        UserImportPlanner.Plan plan = plan("Ana Souza;ana@sp.gov.br;;Norte 1;EE A\n", existing);
 
         assertEquals(new UserImportPlanner.UserChange(id, null, SCHOOL_A), plan.changes().get(0));
     }

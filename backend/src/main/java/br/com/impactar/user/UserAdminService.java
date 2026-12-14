@@ -7,6 +7,8 @@ import java.util.UUID;
 import br.com.impactar.auth.TemporaryPasswordGenerator;
 import br.com.impactar.auth.session.RefreshTokenService;
 import br.com.impactar.notification.CredentialsMailer;
+import br.com.impactar.organization.School;
+import br.com.impactar.organization.SchoolRepository;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.shared.PageResponse;
 import br.com.impactar.user.dto.CreateUserRequest;
@@ -31,23 +33,27 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserAdminService {
 
     private static final int MAX_PAGE_SIZE = 100;
+    private static final String FUNCTIONAL_ID_TAKEN = "Este ID funcional já pertence a outro usuário.";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TemporaryPasswordGenerator passwordGenerator;
     private final CredentialsMailer credentialsMailer;
     private final RefreshTokenService refreshTokenService;
+    private final SchoolRepository schoolRepository;
 
     public UserAdminService(UserRepository userRepository,
                             PasswordEncoder passwordEncoder,
                             TemporaryPasswordGenerator passwordGenerator,
                             CredentialsMailer credentialsMailer,
-                            RefreshTokenService refreshTokenService) {
+                            RefreshTokenService refreshTokenService,
+                            SchoolRepository schoolRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordGenerator = passwordGenerator;
         this.credentialsMailer = credentialsMailer;
         this.refreshTokenService = refreshTokenService;
+        this.schoolRepository = schoolRepository;
     }
 
     @Transactional(readOnly = true)
@@ -72,9 +78,16 @@ public class UserAdminService {
             throw ApiException.conflict("Já existe um usuário com este e-mail.");
         }
 
+        String functionalId = blankToNull(request.functionalId());
+        if (functionalId != null && userRepository.existsByFunctionalId(functionalId)) {
+            throw ApiException.conflict(FUNCTIONAL_ID_TAKEN);
+        }
+
         // Senha inutilizável até o e-mail sair: a provisória é gerada no envio (CredentialsMailer)
-        User user = userRepository.saveAndFlush(
-                new User(request.name().trim(), email, unusablePasswordHash(), request.role()));
+        User newUser = new User(request.name().trim(), email, unusablePasswordHash(), request.role());
+        newUser.setFunctionalId(functionalId);
+        newUser.setSchool(findSchool(request.schoolId()));
+        User user = userRepository.saveAndFlush(newUser);
 
         credentialsMailer.queueWelcome(user);
         return UserResponse.from(user);
@@ -118,6 +131,13 @@ public class UserAdminService {
 
         boolean deactivated = user.isActive() && !request.active();
 
+        String functionalId = blankToNull(request.functionalId());
+        if (functionalId != null && userRepository.existsByFunctionalIdAndIdNot(functionalId, user.getId())) {
+            throw ApiException.conflict(FUNCTIONAL_ID_TAKEN);
+        }
+        user.setFunctionalId(functionalId);
+        user.setSchool(findSchool(request.schoolId()));
+
         user.setName(request.name().trim());
         user.setRole(request.role());
         user.setActive(request.active());
@@ -145,6 +165,18 @@ public class UserAdminService {
     /** Hash de uma senha aleatória descartada: ninguém consegue entrar com ela. */
     private String unusablePasswordHash() {
         return passwordEncoder.encode(passwordGenerator.generate() + passwordGenerator.generate());
+    }
+
+    private School findSchool(UUID schoolId) {
+        if (schoolId == null) {
+            return null;
+        }
+        return schoolRepository.findById(schoolId)
+                .orElseThrow(() -> ApiException.badRequest("Escola não encontrada."));
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private User findUser(UUID userId) {

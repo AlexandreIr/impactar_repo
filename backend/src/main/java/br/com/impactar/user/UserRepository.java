@@ -29,6 +29,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     /** Importação CSV: usuários já cadastrados entre os e-mails do arquivo. */
     List<User> findByEmailIn(Collection<String> emails);
 
+    /** Cadastro manual: o ID funcional é único (índice parcial uq_users_functional_id). */
+    boolean existsByFunctionalIdAndIdNot(String functionalId, UUID id);
+
+    boolean existsByFunctionalId(String functionalId);
+
     /** Importação CSV: donos dos IDs funcionais do arquivo. */
     List<User> findByFunctionalIdIn(Collection<String> functionalIds);
 

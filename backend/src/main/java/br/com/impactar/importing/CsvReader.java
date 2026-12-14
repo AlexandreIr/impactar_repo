@@ -159,7 +159,8 @@ public final class CsvReader {
         if (quoted) {
             throw new CsvFormatException("Aspas sem fechamento a partir da linha " + recordLine + ".");
         }
-        if (!fields.isEmpty()) {
+        // Última linha sem quebra de linha no fim: guarda mesmo sem separador (ex.: "Norte")
+        if (!field.isEmpty() || !fields.isEmpty()) {
             fields.add(field.toString());
             records.add(new ParsedRecord(recordLine, List.copyOf(fields)));
         }

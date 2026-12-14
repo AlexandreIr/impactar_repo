@@ -74,8 +74,9 @@ export default function ImportsPage() {
             instructions={
               <>
                 <p>
-                  Colunas: <code>nome;email;id_funcional;perfil;diretoria;escola</code>. Perfil: ALUNO, INSTRUTOR ou
-                  ADMIN (vazio = ALUNO). Diretoria e escola precisam estar cadastradas.
+                  Colunas: <code>nome;email;id_funcional;diretoria;escola</code>. Todos são criados como{" "}
+                  <strong>aluno</strong>; para tornar alguém instrutor ou administrador, edite o usuário na tela de
+                  usuários. Diretoria e escola precisam estar cadastradas.
                 </p>
                 <p>
                   E-mail já cadastrado: só escola e ID funcional são atualizados. Nome, perfil e senha não mudam e

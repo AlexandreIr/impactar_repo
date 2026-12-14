@@ -36,7 +36,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 class UserImportServiceTest {
 
-    private static final String HEADER = "nome;email;id_funcional;perfil;diretoria;escola\n";
+    private static final String HEADER = "nome;email;id_funcional;diretoria;escola\n";
     private static final UUID SCHOOL_ID = UUID.randomUUID();
 
     private final UserRepository userRepository = mock(UserRepository.class);
@@ -70,8 +70,8 @@ class UserImportServiceTest {
     @Test
     void anyErrorRejectsTheWholeFile() {
         ApiException ex = assertThrows(ApiException.class, () -> service.confirm(csv("""
-                Ana Souza;ana@sp.gov.br;111;;Norte 1;EE A
-                Bia Lima;email-invalido;;;;
+                Ana Souza;ana@sp.gov.br;111;Norte 1;EE A
+                Bia Lima;email-invalido;;;
                 """)));
 
         assertEquals(422, ex.getStatus().value());
@@ -85,8 +85,8 @@ class UserImportServiceTest {
         when(userRepository.findByEmailIn(anyCollection())).thenReturn(List.of(existing));
 
         UserImportResult result = service.confirm(csv("""
-                Ana Souza;ana@sp.gov.br;111;;Norte 1;EE A
-                Carla Outro Nome;carla@sp.gov.br;333;ADMIN;Norte 1;EE A
+                Ana Souza;ana@sp.gov.br;111;Norte 1;EE A
+                Carla Outro Nome;carla@sp.gov.br;333;Norte 1;EE A
                 """));
 
         assertEquals(new UserImportResult(1, 1, 1, 1), result);

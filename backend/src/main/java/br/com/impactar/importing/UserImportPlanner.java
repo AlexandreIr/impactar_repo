@@ -16,7 +16,10 @@ import br.com.impactar.importing.dto.ImportStatus;
 import br.com.impactar.user.Role;
 
 /**
- * Regras da importação de usuários (nome;email;id_funcional;perfil;diretoria;escola), sem acesso a banco.
+ * Regras da importação de usuários (nome;email;id_funcional;diretoria;escola), sem acesso a banco.
+ *
+ * Todo usuário criado pela planilha é ALUNO. Não existe coluna de perfil: uma coluna "perfil" no arquivo
+ * é ignorada. Instrutores e administradores só são promovidos manualmente, na tela de usuários.
  *
  * E-mail já cadastrado (D4): altera só escola e ID funcional; nome, perfil e senha não mudam e nenhum
  * e-mail é enviado. Coluna vazia não apaga o que já existe.
@@ -26,10 +29,9 @@ public final class UserImportPlanner {
     public static final String NAME = "nome";
     public static final String EMAIL = "email";
     public static final String FUNCTIONAL_ID = "id_funcional";
-    public static final String ROLE = "perfil";
     public static final String DIRECTORATE = "diretoria";
     public static final String SCHOOL = "escola";
-    public static final List<String> COLUMNS = List.of(NAME, EMAIL, FUNCTIONAL_ID, ROLE, DIRECTORATE, SCHOOL);
+    public static final List<String> COLUMNS = List.of(NAME, EMAIL, FUNCTIONAL_ID, DIRECTORATE, SCHOOL);
 
     static final int MIN_NAME = 3;
     static final int MAX_NAME = 150;
@@ -41,10 +43,8 @@ public final class UserImportPlanner {
     /** Letras, números, ponto, barra e hífen. Pega a notação científica do Excel (ex.: 1,23E+08). */
     private static final Pattern FUNCTIONAL_ID_PATTERN = Pattern.compile("^[0-9A-Za-z./-]+$");
 
-    private static final Map<String, Role> ROLES = Map.of(
-            "ALUNO", Role.STUDENT,
-            "INSTRUTOR", Role.INSTRUCTOR,
-            "ADMIN", Role.ADMIN);
+    /** Único perfil possível na importação. */
+    static final Role IMPORTED_ROLE = Role.STUDENT;
 
     /** Snapshot do usuário já cadastrado (o serviço carrega pelos e-mails do arquivo). */
     public record ExistingUser(UUID id, String email, String functionalId, UUID schoolId) {
@@ -88,7 +88,6 @@ public final class UserImportPlanner {
             String name = Names.clean(row.get(NAME));
             String email = row.get(EMAIL).trim().toLowerCase(Locale.ROOT);   // mesma regra de User.normalizeEmail
             String functionalId = Names.clean(row.get(FUNCTIONAL_ID));
-            String roleText = Names.clean(row.get(ROLE)).toUpperCase(Locale.ROOT);
             String directorate = Names.clean(row.get(DIRECTORATE));
             String school = Names.clean(row.get(SCHOOL));
 
@@ -96,11 +95,10 @@ public final class UserImportPlanner {
             values.put(NAME, name);
             values.put(EMAIL, email);
             values.put(FUNCTIONAL_ID, functionalId);
-            values.put(ROLE, roleText.isEmpty() ? "ALUNO" : roleText);
             values.put(DIRECTORATE, directorate);
             values.put(SCHOOL, school);
 
-            String error = validateFields(name, email, functionalId, roleText);
+            String error = validateFields(name, email, functionalId);
             UUID schoolId = null;
             if (error == null) {
                 SchoolLookup lookup = lookupSchool(directorate, school, existing);
@@ -131,9 +129,8 @@ public final class UserImportPlanner {
 
             ExistingUser current = existing.usersByEmail().get(email);
             if (current == null) {
-                Role role = roleText.isEmpty() ? Role.STUDENT : ROLES.get(roleText);
-                newUsers.add(new NewUser(name, email, role, functionalId.isEmpty() ? null : functionalId, schoolId));
-                rows.add(new ImportRowResult(row.line(), ImportStatus.NEW, "Novo usuário: recebe o e-mail de acesso.", values));
+                newUsers.add(new NewUser(name, email, IMPORTED_ROLE, functionalId.isEmpty() ? null : functionalId, schoolId));
+                rows.add(new ImportRowResult(row.line(), ImportStatus.NEW, "Novo aluno: recebe o e-mail de acesso.", values));
                 continue;
             }
 
@@ -151,7 +148,7 @@ public final class UserImportPlanner {
         return new Plan(List.copyOf(rows), List.copyOf(newUsers), List.copyOf(changes));
     }
 
-    private static String validateFields(String name, String email, String functionalId, String roleText) {
+    private static String validateFields(String name, String email, String functionalId) {
         if (name.length() < MIN_NAME || name.length() > MAX_NAME) {
             return "Nome deve ter entre " + MIN_NAME + " e " + MAX_NAME + " caracteres.";
         }
@@ -166,9 +163,6 @@ public final class UserImportPlanner {
         }
         if (!functionalId.isEmpty() && !FUNCTIONAL_ID_PATTERN.matcher(functionalId).matches()) {
             return "ID funcional inválido (no Excel, formate a coluna como Texto).";
-        }
-        if (!roleText.isEmpty() && !ROLES.containsKey(roleText)) {
-            return "Perfil inválido: use ALUNO, INSTRUTOR ou ADMIN.";
         }
         return null;
     }

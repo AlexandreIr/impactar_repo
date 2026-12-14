@@ -53,7 +53,7 @@ public class UserImportService {
 
     public static byte[] template() {
         return CsvReader.template(UserImportPlanner.COLUMNS, List.of(
-                "Maria da Silva", "maria.silva@professor.educacao.sp.gov.br", "1234567", "ALUNO",
+                "Maria da Silva", "maria.silva@professor.educacao.sp.gov.br", "1234567",
                 "Diretoria de Ensino - Região Exemplo", "EE Escola Exemplo"));
     }
 

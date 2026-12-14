@@ -64,6 +64,15 @@ class CsvReaderTest {
     }
 
     @Test
+    void keepsLastLineWithoutNewlineOrSeparator() {
+        CsvTable table = read("diretoria;escola\nSul;EE B\nNorte");
+
+        assertEquals(2, table.rows().size());
+        assertEquals("Norte", table.rows().get(1).get("diretoria"));
+        assertEquals("", table.rows().get(1).get("escola"));
+    }
+
+    @Test
     void rejectsMissingHeaderColumn() {
         CsvFormatException ex = assertThrows(CsvFormatException.class, () -> read("diretoria;nome\nA;B\n"));
         assertTrue(ex.getMessage().contains("escola"));

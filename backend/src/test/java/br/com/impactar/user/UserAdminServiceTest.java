@@ -2,6 +2,7 @@ package br.com.impactar.user;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -19,6 +20,9 @@ import java.util.UUID;
 import br.com.impactar.auth.TemporaryPasswordGenerator;
 import br.com.impactar.auth.session.RefreshTokenService;
 import br.com.impactar.notification.CredentialsMailer;
+import br.com.impactar.organization.RegionalDirectorate;
+import br.com.impactar.organization.School;
+import br.com.impactar.organization.SchoolRepository;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.user.Role;
 import br.com.impactar.user.User;
@@ -29,6 +33,7 @@ import br.com.impactar.user.dto.UpdateUserRequest;
 import br.com.impactar.user.dto.UserResponse;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -40,15 +45,16 @@ class UserAdminServiceTest {
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
     private final CredentialsMailer credentialsMailer = mock(CredentialsMailer.class);
     private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
-    private final UserAdminService service = new UserAdminService(
-            userRepository, passwordEncoder, new TemporaryPasswordGenerator(), credentialsMailer, refreshTokenService);
+    private final SchoolRepository schoolRepository = mock(SchoolRepository.class);
+    private final UserAdminService service = new UserAdminService(userRepository, passwordEncoder,
+            new TemporaryPasswordGenerator(), credentialsMailer, refreshTokenService, schoolRepository);
 
     @Test
     void createSavesUserWithUnusablePasswordAndQueuesWelcome() {
         when(userRepository.existsByEmail("joao@sp.gov.br")).thenReturn(false);
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        UserResponse response = service.create(new CreateUserRequest(" João ", " Joao@SP.gov.br ", Role.STUDENT));
+        UserResponse response = service.create(new CreateUserRequest(" João ", " Joao@SP.gov.br ", Role.STUDENT, null, null));
 
         assertEquals("João", response.name());
         assertEquals("joao@sp.gov.br", response.email());
@@ -61,7 +67,7 @@ class UserAdminServiceTest {
         when(userRepository.existsByEmail("joao@sp.gov.br")).thenReturn(true);
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> service.create(new CreateUserRequest("João", "joao@sp.gov.br", Role.STUDENT)));
+                () -> service.create(new CreateUserRequest("João", "joao@sp.gov.br", Role.STUDENT, null, null)));
 
         assertEquals(HttpStatus.CONFLICT, ex.getStatus());
         verify(credentialsMailer, never()).queueWelcome(any());
@@ -100,9 +106,9 @@ class UserAdminServiceTest {
         when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
 
         assertThrows(ApiException.class,
-                () -> service.update(adminId, new UpdateUserRequest("Admin", Role.ADMIN, false), adminId));
+                () -> service.update(adminId, new UpdateUserRequest("Admin", Role.ADMIN, false, null, null), adminId));
         assertThrows(ApiException.class,
-                () -> service.update(adminId, new UpdateUserRequest("Admin", Role.STUDENT, true), adminId));
+                () -> service.update(adminId, new UpdateUserRequest("Admin", Role.STUDENT, true, null, null), adminId));
         assertTrue(admin.isActive());
         assertEquals(Role.ADMIN, admin.getRole());
     }
@@ -114,7 +120,7 @@ class UserAdminServiceTest {
         ReflectionTestUtils.setField(user, "id", userId);
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
-        service.update(userId, new UpdateUserRequest("Ana", Role.STUDENT, false), UUID.randomUUID());
+        service.update(userId, new UpdateUserRequest("Ana", Role.STUDENT, false, null, null), UUID.randomUUID());
 
         assertFalse(user.isActive());
         verify(refreshTokenService).revokeAll(userId);
@@ -127,7 +133,7 @@ class UserAdminServiceTest {
         ReflectionTestUtils.setField(user, "id", userId);
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
-        service.update(userId, new UpdateUserRequest("Ana Souza", Role.INSTRUCTOR, true), UUID.randomUUID());
+        service.update(userId, new UpdateUserRequest("Ana Souza", Role.INSTRUCTOR, true, null, null), UUID.randomUUID());
 
         verify(refreshTokenService, never()).revokeAll(any());
     }
@@ -152,5 +158,72 @@ class UserAdminServiceTest {
     void createImportedWithNothingToCreateDoesNothing() {
         assertTrue(service.createImported(List.of()).isEmpty());
         verify(userRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void createRejectsFunctionalIdOfAnotherUser() {
+        when(userRepository.existsByFunctionalId("111")).thenReturn(true);
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> service.create(new CreateUserRequest("João", "joao@sp.gov.br", Role.STUDENT, " 111 ", null)));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createWithFunctionalIdAndSchool() {
+        UUID schoolId = UUID.randomUUID();
+        School school = new School(new RegionalDirectorate("Norte 1"), "EE A");
+        when(schoolRepository.findById(schoolId)).thenReturn(Optional.of(school));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.create(new CreateUserRequest("João", "joao@sp.gov.br", Role.STUDENT, " 111 ", schoolId));
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).saveAndFlush(saved.capture());
+        assertEquals("111", saved.getValue().getFunctionalId());
+        assertEquals(school, saved.getValue().getSchool());
+    }
+
+    @Test
+    void unknownSchoolIsBadRequest() {
+        UUID schoolId = UUID.randomUUID();
+        when(schoolRepository.findById(schoolId)).thenReturn(Optional.empty());
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> service.create(new CreateUserRequest("João", "joao@sp.gov.br", Role.STUDENT, null, schoolId)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+    }
+
+    @Test
+    void updateKeepsOwnFunctionalIdAndClearsSchool() {
+        UUID userId = UUID.randomUUID();
+        User user = new User("Ana", "ana@sp.gov.br", "hash", Role.STUDENT);
+        ReflectionTestUtils.setField(user, "id", userId);
+        user.setFunctionalId("111");
+        user.setSchool(new School(new RegionalDirectorate("Norte 1"), "EE A"));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.existsByFunctionalIdAndIdNot("111", userId)).thenReturn(false);
+
+        service.update(userId, new UpdateUserRequest("Ana", Role.STUDENT, true, "111", null), UUID.randomUUID());
+
+        assertEquals("111", user.getFunctionalId());
+        assertNull(user.getSchool());
+    }
+
+    @Test
+    void updateRejectsFunctionalIdOfAnotherUser() {
+        UUID userId = UUID.randomUUID();
+        User user = new User("Ana", "ana@sp.gov.br", "hash", Role.STUDENT);
+        ReflectionTestUtils.setField(user, "id", userId);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.existsByFunctionalIdAndIdNot("222", userId)).thenReturn(true);
+
+        ApiException ex = assertThrows(ApiException.class, () ->
+                service.update(userId, new UpdateUserRequest("Ana", Role.STUDENT, true, "222", null), UUID.randomUUID()));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
     }
 }

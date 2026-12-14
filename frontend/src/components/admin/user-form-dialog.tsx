@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { SchoolPicker } from "@/components/admin/school-picker";
 import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { getErrorMessage } from "@/lib/api";
 import { ROLE_LABELS, ROLES } from "@/lib/roles";
 import { userService } from "@/services/user-service";
-import type { UserSummary } from "@/types/user";
+import type { SchoolOption, UserSummary } from "@/types/user";
 
 const userSchema = z.object({
   name: z
@@ -31,6 +33,12 @@ const userSchema = z.object({
   email: z.string().trim().min(1, "Informe o e-mail.").email("E-mail inválido.").max(255, "E-mail muito longo."),
   role: z.enum(["ADMIN", "INSTRUCTOR", "STUDENT"]),
   active: z.boolean(),
+  // Mesmo formato da importação CSV; vazio = sem ID funcional
+  functionalId: z
+    .string()
+    .trim()
+    .max(30, "ID funcional com mais de 30 caracteres.")
+    .regex(/^[0-9A-Za-z./-]*$/, "Use letras, números, ponto, barra ou hífen."),
 });
 
 type UserFormValues = z.infer<typeof userSchema>;
@@ -48,6 +56,11 @@ const selectClassName =
 
 export function UserFormDialog({ open, onOpenChange, user, onSaved }: UserFormDialogProps) {
   const isEdit = !!user;
+  const [school, setSchool] = useState<SchoolOption | null>(
+    user?.schoolId
+      ? { id: user.schoolId, name: user.schoolName ?? "", directorateName: user.directorateName ?? "" }
+      : null,
+  );
   const {
     register,
     handleSubmit,
@@ -59,16 +72,25 @@ export function UserFormDialog({ open, onOpenChange, user, onSaved }: UserFormDi
       email: user?.email ?? "",
       role: user?.role ?? "STUDENT",
       active: user?.active ?? true,
+      functionalId: user?.functionalId ?? "",
     },
   });
 
   async function onSubmit(values: UserFormValues) {
     try {
+      const functionalId = values.functionalId || null;
+      const schoolId = school?.id ?? null;
       if (user) {
-        await userService.update(user.id, { name: values.name, role: values.role, active: values.active });
+        await userService.update(user.id, {
+          name: values.name,
+          role: values.role,
+          active: values.active,
+          functionalId,
+          schoolId,
+        });
         toast.success("Usuário atualizado.");
       } else {
-        await userService.create({ name: values.name, email: values.email, role: values.role });
+        await userService.create({ name: values.name, email: values.email, role: values.role, functionalId, schoolId });
         toast.success(`Usuário criado. O e-mail de acesso para ${values.email} entrou na fila de envio.`);
       }
       onSaved();
@@ -120,6 +142,22 @@ export function UserFormDialog({ open, onOpenChange, user, onSaved }: UserFormDi
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="functionalId">ID funcional (opcional)</Label>
+            <Input
+              id="functionalId"
+              autoComplete="off"
+              aria-invalid={!!errors.functionalId}
+              {...register("functionalId")}
+            />
+            <FieldError message={errors.functionalId?.message} />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="school">Escola (opcional)</Label>
+            <SchoolPicker id="school" value={school} onChange={setSchool} disabled={isSubmitting} />
           </div>
 
           {isEdit && (
