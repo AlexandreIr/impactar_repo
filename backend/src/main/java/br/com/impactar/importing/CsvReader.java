@@ -11,15 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Leitor de CSV para as importações (S2-02), sem dependências externas.
- *
- * - UTF-8 com ou sem BOM (Excel "CSV UTF-8"). Outra codificação = arquivo rejeitado.
- * - Separador ";" ou "," detectado no cabeçalho (Excel em português usa ";").
- * - Aspas duplas: campos com separador, quebra de linha ou "" (aspas escapadas).
- * - Cabeçalho obrigatório; colunas encontradas pelo nome (ordem livre, sem diferenciar maiúsculas).
- * - Linhas em branco são ignoradas. Limites de tamanho e de linhas.
- */
+
 public final class CsvReader {
 
     public static final int MAX_BYTES = 2 * 1024 * 1024;
@@ -44,7 +36,7 @@ public final class CsvReader {
             throw new CsvFormatException("O arquivo está vazio.");
         }
 
-        Map<String, Integer> index = headerIndex(records.get(0).values(), expectedColumns);
+        Map<String, Integer> index = headerIndex(records.getFirst().values(), expectedColumns);
         List<CsvTable.Row> rows = new ArrayList<>();
         for (int i = 1; i < records.size(); i++) {
             ParsedRecord record = records.get(i);
@@ -167,7 +159,7 @@ public final class CsvReader {
         if (quoted) {
             throw new CsvFormatException("Aspas sem fechamento a partir da linha " + recordLine + ".");
         }
-        if (field.length() > 0 || !fields.isEmpty()) {
+        if (!fields.isEmpty()) {
             fields.add(field.toString());
             records.add(new ParsedRecord(recordLine, List.copyOf(fields)));
         }
