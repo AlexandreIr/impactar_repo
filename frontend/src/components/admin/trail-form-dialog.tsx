@@ -30,6 +30,8 @@ const trailSchema = z.object({
     .max(1000, "Link muito longo.")
     .refine((value) => value === "" || /^https?:\/\//i.test(value), "Use um link http(s)."),
   description: z.string().max(5000, "Máximo de 5000 caracteres."),
+  signerName: z.string().trim().max(150, "Máximo de 150 caracteres."),
+  signerRole: z.string().trim().max(150, "Máximo de 150 caracteres."),
 });
 
 type TrailFormValues = z.infer<typeof trailSchema>;
@@ -53,6 +55,8 @@ export function TrailFormDialog({ trail, onOpenChange, onSaved }: TrailFormDialo
       title: trail?.title ?? "",
       thumbnailUrl: trail?.thumbnailUrl ?? "",
       description: trail?.description ?? "",
+      signerName: trail?.signerName ?? "",
+      signerRole: trail?.signerRole ?? "",
     },
   });
 
@@ -102,6 +106,22 @@ export function TrailFormDialog({ trail, onOpenChange, onSaved }: TrailFormDialo
             <Textarea id="trail-description" rows={5} aria-invalid={!!errors.description} {...register("description")} />
             <FieldError message={errors.description?.message} />
           </div>
+          <fieldset className="space-y-3 rounded-lg border p-3">
+            <legend className="px-1 text-sm font-medium">Assinatura do certificado (opcional)</legend>
+            <div className="space-y-2">
+              <Label htmlFor="signerName">Nome de quem assina</Label>
+              <Input id="signerName" aria-invalid={!!errors.signerName} {...register("signerName")} />
+              <FieldError message={errors.signerName?.message} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="signerRole">Cargo</Label>
+              <Input id="signerRole" aria-invalid={!!errors.signerRole} {...register("signerRole")} />
+              <FieldError message={errors.signerRole?.message} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Sem nome, o certificado sai sem a linha de assinatura. Certificados já emitidos não mudam.
+            </p>
+          </fieldset>
         </form>
 
         <DialogFooter>

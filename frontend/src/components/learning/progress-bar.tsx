@@ -10,7 +10,7 @@ export function ProgressBar({ percent, className }: { percent: number; className
       aria-valuemax={100}
       className={cn("h-2 w-full overflow-hidden rounded-full bg-muted", className)}
     >
-      <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${value}%` }} />
+      <div className="h-full rounded-full bg-progress transition-all" style={{ width: `${value}%` }} />
     </div>
   );
 }

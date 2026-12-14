@@ -82,7 +82,8 @@ public class CertificateIssuer {
             if (!certifiedCourses.contains(course.getId()) && isComplete(progress, course)) {
                 issued.add(certificateRepository.save(Certificate.forCourse(
                         userId, course.getId(), uniqueCode(), user.getName(),
-                        course.getTitle(), course.getWorkloadHours())));
+                        course.getTitle(), course.getWorkloadHours())
+                        .withSigner(course.getSignerName(), course.getSignerRole())));
             }
         }
 
@@ -92,7 +93,8 @@ public class CertificateIssuer {
             if (complete && !certifiedTrails.contains(trail.getId())) {
                 issued.add(certificateRepository.save(Certificate.forTrail(
                         userId, trail.getId(), uniqueCode(), user.getName(),
-                        trail.getTitle(), totalHours(courses))));
+                        trail.getTitle(), totalHours(courses))
+                        .withSigner(trail.getSignerName(), trail.getSignerRole())));
             }
         }
 

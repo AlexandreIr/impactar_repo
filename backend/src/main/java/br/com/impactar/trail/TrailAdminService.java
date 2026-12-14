@@ -54,6 +54,7 @@ public class TrailAdminService {
                 Text.trimToNull(request.description()),
                 Text.trimToNull(request.thumbnailUrl()),
                 admin.id()));
+        trail.setSigner(Text.trimToNull(request.signerName()), Text.trimToNull(request.signerRole()));
         return TrailAdminDetailResponse.from(trail);
     }
 
@@ -64,6 +65,7 @@ public class TrailAdminService {
                 request.title().trim(),
                 Text.trimToNull(request.description()),
                 Text.trimToNull(request.thumbnailUrl()));
+        trail.setSigner(Text.trimToNull(request.signerName()), Text.trimToNull(request.signerRole()));
         return TrailAdminDetailResponse.from(trail);
     }
 

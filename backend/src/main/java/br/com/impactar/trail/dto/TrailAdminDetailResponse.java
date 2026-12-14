@@ -12,6 +12,8 @@ public record TrailAdminDetailResponse(
         String description,
         String thumbnailUrl,
         boolean published,
+        String signerName,
+        String signerRole,
         List<TrailCourseItem> courses
 ) {
 
@@ -40,6 +42,8 @@ public record TrailAdminDetailResponse(
                 trail.getDescription(),
                 trail.getThumbnailUrl(),
                 trail.isPublished(),
+                trail.getSignerName(),
+                trail.getSignerRole(),
                 trail.getCourses().stream().map(tc -> TrailCourseItem.from(tc.getCourse())).toList());
     }
 }

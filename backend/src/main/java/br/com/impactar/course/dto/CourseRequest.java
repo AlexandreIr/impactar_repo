@@ -22,6 +22,12 @@ public record CourseRequest(
         @NotNull(message = "Informe a carga horária.")
         @Min(value = 1, message = "A carga horária deve ser de pelo menos 1 hora.")
         @Max(value = 1000, message = "A carga horária deve ser de no máximo 1000 horas.")
-        Integer workloadHours
+        Integer workloadHours,
+
+        @Size(max = 150, message = "O nome do signatário deve ter no máximo 150 caracteres.")
+        String signerName,
+
+        @Size(max = 150, message = "O cargo do signatário deve ter no máximo 150 caracteres.")
+        String signerRole
 ) {
 }

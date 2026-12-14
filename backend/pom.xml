@@ -147,6 +147,13 @@
 			<version>3.0.5</version> <!-- Verifique a versão mais recente para sua versão do Java -->
 		</dependency>
 
+		<!-- QR code do certificado (S2-01). Só o módulo core: sem dependências transitivas -->
+		<dependency>
+			<groupId>com.google.zxing</groupId>
+			<artifactId>core</artifactId>
+			<version>3.5.3</version>
+		</dependency>
+
 	</dependencies>
 
 	<build>

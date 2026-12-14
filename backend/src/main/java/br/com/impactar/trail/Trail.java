@@ -35,6 +35,13 @@ public class Trail extends BaseEntity {
     @OrderBy("orderIndex ASC")
     private List<TrailCourse> courses = new ArrayList<>();
 
+    /** Signatário do certificado (S2-01). Ambos null = sem linha de assinatura. */
+    @Column(name = "signer_name", length = 150)
+    private String signerName;
+
+    @Column(name = "signer_role", length = 150)
+    private String signerRole;
+
     protected Trail() {
         // JPA
     }
@@ -76,5 +83,19 @@ public class Trail extends BaseEntity {
 
     public List<TrailCourse> getCourses() {
         return courses;
+    }
+
+    /** Só o nome basta; cargo sem nome é descartado. */
+    public void setSigner(String name, String role) {
+        this.signerName = name;
+        this.signerRole = name == null ? null : role;
+    }
+
+    public String getSignerName() {
+        return signerName;
+    }
+
+    public String getSignerRole() {
+        return signerRole;
     }
 }

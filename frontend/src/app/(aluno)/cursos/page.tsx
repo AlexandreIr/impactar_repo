@@ -51,22 +51,22 @@ export default function StudentHomePage() {
         {!home && <p className="text-muted-foreground">Carregando...</p>}
 
         {resume && (
-          <Card className="overflow-hidden py-0">
+          <Card className="overflow-hidden border-0 bg-primary py-0 text-primary-foreground ring-0">
             <CardContent className="flex flex-col gap-4 p-0 sm:flex-row">
               <Thumbnail src={resume.thumbnailUrl} className="sm:w-72" />
               <div className="flex flex-1 flex-col justify-center gap-3 p-5 sm:pl-0">
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Continuar de onde parou</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-progress">Continue de onde parou</p>
                 <div>
                   <h2 className="text-xl font-semibold">{resume.courseTitle}</h2>
-                  <p className="text-sm text-muted-foreground">Próxima aula: {resume.lessonTitle}</p>
+                  <p className="text-sm text-primary-foreground/80">Próxima aula: {resume.lessonTitle}</p>
                 </div>
                 <div className="max-w-sm space-y-1">
-                  <ProgressBar percent={resume.progress.percent} />
-                  <p className="text-xs text-muted-foreground">{resume.progress.percent}% concluído</p>
+                  <ProgressBar percent={resume.progress.percent} className="bg-white/20" />
+                  <p className="text-xs text-primary-foreground/80">{resume.progress.percent}% concluído</p>
                 </div>
                 <Link
                   href={`/cursos/${resume.courseId}/aulas/${resume.lessonId}`}
-                  className={cn(buttonVariants(), "w-fit")}
+                  className={cn(buttonVariants({ variant: "action" }), "w-fit")}
                 >
                   <PlayCircle className="size-4" /> Continuar
                 </Link>

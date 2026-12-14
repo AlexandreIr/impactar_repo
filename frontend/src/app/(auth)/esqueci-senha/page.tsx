@@ -8,6 +8,7 @@ import { MailCheck } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { AuthShell } from "@/components/brand/auth-shell";
 import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,8 +42,8 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
-      <Card className="w-full max-w-sm">
+    <AuthShell>
+      <Card className="w-full">
         {sentTo ? (
           <>
             <CardHeader>
@@ -99,6 +100,6 @@ export default function ForgotPasswordPage() {
           </>
         )}
       </Card>
-    </main>
+    </AuthShell>
   );
 }

@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { AuthShell } from "@/components/brand/auth-shell";
 import { FieldError } from "@/components/field-error";
 import { LogoutButton } from "@/components/logout-button";
 import { PasswordInput } from "@/components/password-input";
@@ -58,8 +59,8 @@ export default function ChangePasswordPage() {
   const busy = isSubmitting || redirecting;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
-      <Card className="w-full max-w-sm">
+    <AuthShell>
+      <Card className="w-full">
         <CardHeader>
           <CardTitle className="text-2xl">Crie sua senha</CardTitle>
           <CardDescription>
@@ -111,6 +112,6 @@ export default function ChangePasswordPage() {
           </div>
         </CardContent>
       </Card>
-    </main>
+    </AuthShell>
   );
 }

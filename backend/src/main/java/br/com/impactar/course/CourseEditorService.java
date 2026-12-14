@@ -63,6 +63,7 @@ public class CourseEditorService {
                 Text.trimToNull(request.description()),
                 Text.trimToNull(request.thumbnailUrl()),
                 request.workloadHours()));
+        applySigner(course, request, user);
         return CourseDetailResponse.from(course);
     }
 
@@ -74,7 +75,15 @@ public class CourseEditorService {
                 Text.trimToNull(request.description()),
                 Text.trimToNull(request.thumbnailUrl()),
                 request.workloadHours());
+        applySigner(course, request, user);
         return CourseDetailResponse.from(course);
+    }
+
+    /** Signatário do certificado: só o admin define (S2-01). Pedido de instrutor mantém o atual. */
+    private static void applySigner(Course course, CourseRequest request, CurrentUser user) {
+        if (user.isAdmin()) {
+            course.setSigner(Text.trimToNull(request.signerName()), Text.trimToNull(request.signerRole()));
+        }
     }
 
     @Transactional

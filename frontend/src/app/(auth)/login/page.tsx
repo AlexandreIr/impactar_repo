@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { AuthShell } from "@/components/brand/auth-shell";
 import { FieldError } from "@/components/field-error";
 import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
@@ -55,10 +56,10 @@ export default function LoginPage() {
   const busy = isSubmitting || redirecting;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
-      <Card className="w-full max-w-sm">
+    <AuthShell>
+      <Card className="w-full">
         <CardHeader>
-          <CardTitle className="text-2xl">impactar</CardTitle>
+          <CardTitle className="text-2xl">Entrar</CardTitle>
           <CardDescription>Entre com o e-mail e a senha recebidos da administração.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -94,12 +95,12 @@ export default function LoginPage() {
                 Esqueci minha senha
               </Link>
             </div>
-            <Button type="submit" className="w-full" disabled={busy}>
+            <Button type="submit" variant="action" className="w-full" disabled={busy}>
               {busy ? "Entrando..." : "Entrar"}
             </Button>
           </form>
         </CardContent>
       </Card>
-    </main>
+    </AuthShell>
   );
 }

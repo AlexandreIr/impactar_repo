@@ -47,6 +47,12 @@ public class Certificate {
     @Column(name = "workload_hours", updatable = false)
     private Integer workloadHours;
 
+    @Column(name = "signer_name", updatable = false, length = 150)
+    private String signerName;
+
+    @Column(name = "signer_role", updatable = false, length = 150)
+    private String signerRole;
+
     @Column(name = "issued_at", nullable = false, updatable = false)
     private Instant issuedAt;
 
@@ -73,6 +79,21 @@ public class Certificate {
     public static Certificate forTrail(UUID userId, UUID trailId, String code,
                                        String holderName, String title, Integer workloadHours) {
         return new Certificate(userId, null, trailId, code, holderName, title, workloadHours);
+    }
+
+    /** Copia o signatário do curso/trilha no momento da emissão. */
+    public Certificate withSigner(String name, String role) {
+        this.signerName = name;
+        this.signerRole = name == null ? null : role;
+        return this;
+    }
+
+    public String getSignerName() {
+        return signerName;
+    }
+
+    public String getSignerRole() {
+        return signerRole;
     }
 
     @PrePersist

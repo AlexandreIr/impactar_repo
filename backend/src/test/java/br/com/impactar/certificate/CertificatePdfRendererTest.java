@@ -1,6 +1,7 @@
 package br.com.impactar.certificate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -31,6 +32,31 @@ class CertificatePdfRendererTest {
         byte[] pdf = renderer.render(trail);
 
         assertEquals("%PDF", new String(pdf, 0, 4, StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void rendersSignatureAndQrCode() {
+        Certificate certificate = certificate("Avaliação Formativa", 20)
+                .withSigner("Ana Beatriz Costa", "Coordenadora de Formação Docente");
+
+        byte[] withSigner = renderer.render(certificate);
+        byte[] withoutSigner = renderer.render(certificate("Avaliação Formativa", 20));
+
+        assertEquals("%PDF", new String(withSigner, 0, 4, StandardCharsets.US_ASCII));
+        assertTrue(withSigner.length > withoutSigner.length, "a linha de assinatura acrescenta conteúdo");
+    }
+
+    @Test
+    void signerRoleWithoutNameIsDropped() {
+        Certificate certificate = certificate("Curso", 1).withSigner(null, "Diretora");
+
+        assertNull(certificate.getSignerName());
+        assertNull(certificate.getSignerRole());
+    }
+
+    @Test
+    void validationUrlUsesFrontendWithoutTrailingSlash() {
+        assertEquals("https://impactar.com.br/validar/ABCD-EFGH-JKLM", renderer.validationUrl("ABCD-EFGH-JKLM"));
     }
 
     @Test

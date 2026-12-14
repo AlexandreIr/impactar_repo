@@ -14,6 +14,12 @@ public record TrailRequest(
 
         @Size(max = 1000, message = "Link da imagem muito longo.")
         @Pattern(regexp = "^\\s*$|^https?://.+", message = "A imagem de capa deve ser um link http(s).")
-        String thumbnailUrl
+        String thumbnailUrl,
+
+        @Size(max = 150, message = "O nome do signatário deve ter no máximo 150 caracteres.")
+        String signerName,
+
+        @Size(max = 150, message = "O cargo do signatário deve ter no máximo 150 caracteres.")
+        String signerRole
 ) {
 }

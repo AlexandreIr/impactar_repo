@@ -42,6 +42,13 @@ public class Course extends BaseEntity {
     @Column(name = "workload_hours")
     private Integer workloadHours;
 
+    /** Signatário do certificado (S2-01). Ambos null = sem linha de assinatura. */
+    @Column(name = "signer_name", length = 150)
+    private String signerName;
+
+    @Column(name = "signer_role", length = 150)
+    private String signerRole;
+
     @OneToMany(mappedBy = "course")
     @OrderBy("orderIndex ASC")
     private List<CourseModule> modules = new ArrayList<>();
@@ -96,5 +103,19 @@ public class Course extends BaseEntity {
 
     public List<CourseModule> getModules() {
         return modules;
+    }
+
+    /** Só o nome basta; cargo sem nome é descartado. */
+    public void setSigner(String name, String role) {
+        this.signerName = name;
+        this.signerRole = name == null ? null : role;
+    }
+
+    public String getSignerName() {
+        return signerName;
+    }
+
+    public String getSignerRole() {
+        return signerRole;
     }
 }

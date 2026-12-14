@@ -40,6 +40,9 @@ export interface CourseDetail {
   thumbnailUrl: string | null;
   published: boolean;
   workloadHours: number | null;
+  /** Signatário do certificado (definido pelo admin). */
+  signerName: string | null;
+  signerRole: string | null;
   instructorId: string;
   instructorName: string;
   updatedAt: string;
@@ -51,6 +54,9 @@ export interface CourseInput {
   description: string;
   thumbnailUrl: string;
   workloadHours: number;
+  /** Ignorados pelo servidor quando quem salva é instrutor. */
+  signerName: string;
+  signerRole: string;
 }
 
 export interface LessonInput {

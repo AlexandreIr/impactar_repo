@@ -21,6 +21,8 @@ export interface TrailAdminDetail {
   description: string | null;
   thumbnailUrl: string | null;
   published: boolean;
+  signerName: string | null;
+  signerRole: string | null;
   courses: TrailCourseItem[];
 }
 
@@ -28,4 +30,6 @@ export interface TrailInput {
   title: string;
   description: string;
   thumbnailUrl: string;
+  signerName: string;
+  signerRole: string;
 }

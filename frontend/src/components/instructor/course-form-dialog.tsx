@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -19,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { getErrorMessage } from "@/lib/api";
+import { authService } from "@/services/auth-service";
 import { instructorService } from "@/services/instructor-service";
 import type { CourseDetail } from "@/types/course";
 
@@ -35,6 +37,8 @@ const courseSchema = z.object({
     .max(1000, "Link muito longo.")
     .refine((value) => value === "" || /^https?:\/\//i.test(value), "Use um link http(s)."),
   description: z.string().max(5000, "Máximo de 5000 caracteres."),
+  signerName: z.string().trim().max(150, "Máximo de 150 caracteres."),
+  signerRole: z.string().trim().max(150, "Máximo de 150 caracteres."),
 });
 
 type CourseFormValues = z.infer<typeof courseSchema>;
@@ -59,8 +63,19 @@ export function CourseFormDialog({ course, onOpenChange, onSaved }: CourseFormDi
       workloadHours: course?.workloadHours ?? undefined,
       thumbnailUrl: course?.thumbnailUrl ?? "",
       description: course?.description ?? "",
+      signerName: course?.signerName ?? "",
+      signerRole: course?.signerRole ?? "",
     },
   });
+
+  // Signatário: só o admin define (o servidor ignora o campo vindo de instrutor)
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    authService
+      .me()
+      .then((me) => setIsAdmin(me.role === "ADMIN"))
+      .catch(() => undefined);
+  }, []);
 
   async function onSubmit(values: CourseFormValues) {
     try {
@@ -123,6 +138,25 @@ export function CourseFormDialog({ course, onOpenChange, onSaved }: CourseFormDi
             <Textarea id="description" rows={5} aria-invalid={!!errors.description} {...register("description")} />
             <FieldError message={errors.description?.message} />
           </div>
+
+          {isAdmin && (
+            <fieldset className="space-y-3 rounded-lg border p-3">
+              <legend className="px-1 text-sm font-medium">Assinatura do certificado (opcional)</legend>
+              <div className="space-y-2">
+                <Label htmlFor="signerName">Nome de quem assina</Label>
+                <Input id="signerName" aria-invalid={!!errors.signerName} {...register("signerName")} />
+                <FieldError message={errors.signerName?.message} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="signerRole">Cargo</Label>
+                <Input id="signerRole" aria-invalid={!!errors.signerRole} {...register("signerRole")} />
+                <FieldError message={errors.signerRole?.message} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Sem nome, o certificado sai sem a linha de assinatura. Certificados já emitidos não mudam.
+              </p>
+            </fieldset>
+          )}
         </form>
 
         <DialogFooter>
