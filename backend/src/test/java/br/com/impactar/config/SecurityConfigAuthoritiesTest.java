@@ -22,7 +22,11 @@ class SecurityConfigAuthoritiesTest {
                 .claim("tc", tc)
                 .claim("mcp", mcp)
                 .build();
-        return converter.convert(jwt).getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
+        // Só os papéis: o Spring Security 7 também adiciona FACTOR_BEARER (fator de autenticação), que não importa aqui.
+        return converter.convert(jwt).getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .filter(authority -> authority.startsWith("ROLE_"))
+                .toList();
     }
 
     @Test

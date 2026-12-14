@@ -42,17 +42,16 @@ export default function ResetPasswordPage() {
     formState: { errors, isSubmitting },
   } = useForm<ResetValues>({ resolver: zodResolver(resetSchema) });
 
-  // Lê o token da URL no cliente (evita exigir Suspense para useSearchParams)
+  // Lê o token da URL no cliente (evita exigir Suspense para useSearchParams).
+  // Todo setState fica nos callbacks da promessa (regra react-hooks/set-state-in-effect).
   useEffect(() => {
     const value = new URLSearchParams(window.location.search).get("token");
-    if (!value) {
-      setLinkState("invalid");
-      return;
-    }
-    setToken(value);
-    authService
-      .validateResetToken(value)
-      .then(() => setLinkState("valid"))
+    const validation = value ? authService.validateResetToken(value) : Promise.reject(new Error("Link sem token."));
+    validation
+      .then(() => {
+        setToken(value);
+        setLinkState("valid");
+      })
       .catch(() => setLinkState("invalid"));
   }, []);
 
