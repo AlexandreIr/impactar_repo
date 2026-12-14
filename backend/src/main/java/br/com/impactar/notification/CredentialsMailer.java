@@ -24,6 +24,7 @@ import org.springframework.web.util.HtmlUtils;
 @Component
 public class CredentialsMailer implements EmailContentProvider {
 
+    private static final String WELCOME_SUBJECT = "Seu acesso à plataforma impactar";
     private static final Set<EmailKind> KINDS = EnumSet.of(EmailKind.CREDENTIALS_WELCOME, EmailKind.CREDENTIALS_RESET);
 
     private final EmailService emailService;
@@ -49,7 +50,12 @@ public class CredentialsMailer implements EmailContentProvider {
 
     /** Conta nova. Prioridade 5 (massa): teto diário próprio. */
     public void queueWelcome(User user) {
-        queue(user, EmailKind.CREDENTIALS_WELCOME, "Seu acesso à plataforma impactar");
+        queue(user, EmailKind.CREDENTIALS_WELCOME, WELCOME_SUBJECT);
+    }
+
+    /** Conta recém-criada em lote (importação): não há envio anterior para cancelar, economiza uma consulta. */
+    public void queueWelcomeForNewUser(User user) {
+        emailService.enqueueGenerated(EmailKind.CREDENTIALS_WELCOME, user.getEmail(), WELCOME_SUBJECT, user.getId());
     }
 
     /** "Reenviar acesso" do admin. Prioridade 2: passa na frente da carga em massa. */

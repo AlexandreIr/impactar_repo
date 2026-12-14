@@ -1,6 +1,8 @@
 package br.com.impactar.user;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -23,6 +25,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findWithSchoolById(UUID id);
 
     boolean existsByEmail(String email);
+
+    /** Importação CSV: usuários já cadastrados entre os e-mails do arquivo. */
+    List<User> findByEmailIn(Collection<String> emails);
+
+    /** Importação CSV: donos dos IDs funcionais do arquivo. */
+    List<User> findByFunctionalIdIn(Collection<String> functionalIds);
 
     /** Busca por nome ou e-mail (termo já em minúsculas). */
     @Query("""

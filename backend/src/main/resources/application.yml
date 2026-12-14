@@ -21,7 +21,16 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+          batch_size: 50               # importação CSV: inserts em lote (ids UUID gerados na aplicação)
         default_batch_fetch_size: 50   # carrega módulos/aulas/materiais em lote (evita N+1)
+        order_inserts: true
+        order_updates: true
+
+  # Importação CSV (S2-02): até 2 MB por arquivo
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
 
   flyway:
     enabled: true

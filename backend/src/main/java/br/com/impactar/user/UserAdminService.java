@@ -1,5 +1,6 @@
 package br.com.impactar.user;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -77,6 +78,29 @@ public class UserAdminService {
 
         credentialsMailer.queueWelcome(user);
         return UserResponse.from(user);
+    }
+
+    /**
+     * Criação em lote (importação CSV, S2-02). Mesma regra do create: senha inutilizável + boas-vindas
+     * na fila (prioridade 5, teto diário). Um único hash inutilizável para o lote: BCrypt por usuário
+     * levaria dezenas de segundos para 500 contas. Quem chama já validou e-mails e IDs funcionais.
+     */
+    @Transactional
+    public List<User> createImported(List<NewUserData> drafts) {
+        if (drafts.isEmpty()) {
+            return List.of();
+        }
+        String unusable = unusablePasswordHash();
+        List<User> users = drafts.stream().map(draft -> {
+            User user = new User(draft.name(), draft.email(), unusable, draft.role());
+            user.setFunctionalId(draft.functionalId());
+            user.setSchool(draft.school());
+            return user;
+        }).toList();
+
+        List<User> saved = userRepository.saveAll(users);
+        saved.forEach(credentialsMailer::queueWelcomeForNewUser);
+        return saved;
     }
 
     @Transactional

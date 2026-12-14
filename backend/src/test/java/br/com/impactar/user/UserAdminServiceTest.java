@@ -5,11 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -127,5 +130,27 @@ class UserAdminServiceTest {
         service.update(userId, new UpdateUserRequest("Ana Souza", Role.INSTRUCTOR, true), UUID.randomUUID());
 
         verify(refreshTokenService, never()).revokeAll(any());
+    }
+
+    @Test
+    void createImportedSharesOneUnusableHashAndQueuesWelcomeForEach() {
+        when(userRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        List<User> created = service.createImported(List.of(
+                new NewUserData("Ana Souza", "ana@sp.gov.br", Role.STUDENT, "111", null),
+                new NewUserData("Bia Lima", "bia@sp.gov.br", Role.INSTRUCTOR, null, null)));
+
+        assertEquals(2, created.size());
+        assertEquals("111", created.get(0).getFunctionalId());
+        assertTrue(created.get(0).isMustChangePassword());
+        assertEquals(created.get(0).getPasswordHash(), created.get(1).getPasswordHash());
+        verify(credentialsMailer, times(2)).queueWelcomeForNewUser(any(User.class));
+        verify(credentialsMailer, never()).queueWelcome(any());
+    }
+
+    @Test
+    void createImportedWithNothingToCreateDoesNothing() {
+        assertTrue(service.createImported(List.of()).isEmpty());
+        verify(userRepository, never()).saveAll(anyList());
     }
 }
