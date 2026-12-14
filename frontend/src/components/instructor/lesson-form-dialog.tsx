@@ -63,6 +63,7 @@ export function LessonFormDialog({ moduleId, lesson, onOpenChange, onSaved, onCh
     },
   });
 
+  // eslint-disable-next-line react-hooks/incompatible-library
   const previewId = extractYouTubeId(watch("videoUrl"));
 
   async function onSubmit(values: LessonFormValues) {
