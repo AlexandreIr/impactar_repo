@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { AssignmentsPanel } from "@/components/admin/assignments/assignments-panel";
 import { TrailFormDialog } from "@/components/admin/trail-form-dialog";
 import { AppHeader } from "@/components/app-header";
+import { BackLink } from "@/components/back-link";
 import { ConfirmDialog, type ConfirmDialogProps } from "@/components/confirm-dialog";
 import { Thumbnail } from "@/components/learning/thumbnail";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/native-select";
 import { getErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { instructorService } from "@/services/instructor-service";
@@ -29,9 +30,6 @@ const TABS = [
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
-
-const selectClassName =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 export default function AdminTrailEditorPage() {
   const { trailId } = useParams<{ trailId: string }>();
@@ -157,12 +155,7 @@ export default function AdminTrailEditorPage() {
     <>
       <AppHeader title="Administração" />
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-8">
-        <Link
-          href="/admin/trilhas"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> Trilhas
-        </Link>
+        <BackLink href="/admin/trilhas">Trilhas</BackLink>
 
         <Card>
           <CardContent className="flex flex-col gap-4 sm:flex-row">
@@ -283,9 +276,8 @@ export default function AdminTrailEditorPage() {
               )}
 
               <div className="flex flex-col gap-2 sm:flex-row">
-                <select
+                <NativeSelect
                   aria-label="Curso para adicionar"
-                  className={selectClassName}
                   value={courseToAdd}
                   onChange={(event) => setCourseToAdd(event.target.value)}
                 >
@@ -296,7 +288,7 @@ export default function AdminTrailEditorPage() {
                       {course.published ? "" : " (rascunho)"}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 <Button variant="outline" onClick={addCourse} disabled={!courseToAdd}>
                   <Plus className="size-4" /> Adicionar
                 </Button>

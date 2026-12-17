@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
+import { BackLink } from "@/components/back-link";
 import { AssignmentInfo } from "@/components/learning/assignment-info";
 import { CourseCard } from "@/components/learning/course-card";
 import { LinkifiedText } from "@/components/learning/linkified-text";
@@ -59,9 +58,7 @@ export default function StudentTrailPage() {
     <>
       <AppHeader title="Cursos" />
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
-        <Link href="/cursos" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> Cursos
-        </Link>
+        <BackLink href="/cursos">Cursos</BackLink>
 
         <div className="grid gap-6 md:grid-cols-[320px_1fr]">
           <Thumbnail src={trail.thumbnailUrl} kind="trail" className="rounded-lg" />

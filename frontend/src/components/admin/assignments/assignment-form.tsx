@@ -122,7 +122,7 @@ export function AssignmentForm({ trailId, onAssigned }: AssignmentFormProps) {
                   type="button"
                   variant={target === item.value ? "default" : "outline"}
                   aria-pressed={target === item.value}
-                  className="h-10 flex-1 sm:h-8 sm:flex-none"
+                  className="flex-1 sm:flex-none"
                   onClick={() => changeTarget(item.value)}
                 >
                   {item.label}
@@ -182,7 +182,6 @@ export function AssignmentForm({ trailId, onAssigned }: AssignmentFormProps) {
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="size-10 sm:size-8"
                       aria-label={`Remover ${item.label}`}
                       onClick={() => remove(item.id)}
                     >
@@ -195,7 +194,7 @@ export function AssignmentForm({ trailId, onAssigned }: AssignmentFormProps) {
           </div>
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-8">
-            <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm font-medium sm:min-h-8">
+            <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm font-medium md:min-h-8">
               <input
                 type="checkbox"
                 className="size-4 accent-primary"
@@ -213,7 +212,7 @@ export function AssignmentForm({ trailId, onAssigned }: AssignmentFormProps) {
                 <Input
                   id="dueDate"
                   type="date"
-                  className="h-10 sm:h-8 sm:w-44"
+                  className="sm:w-44"
                   min={todayInSaoPaulo()}
                   value={dueDate}
                   onChange={(event) => {
@@ -253,14 +252,13 @@ export function AssignmentForm({ trailId, onAssigned }: AssignmentFormProps) {
             <Button
               type="button"
               variant={preview ? "outline" : "default"}
-              className="h-10 sm:h-8"
               onClick={handlePreview}
               disabled={selected.length === 0}
             >
               {busy === "preview" ? "Calculando..." : "Pré-visualizar"}
             </Button>
             {preview && affected > 0 && (
-              <Button type="button" className="h-10 sm:h-8" onClick={handleConfirm}>
+              <Button type="button" onClick={handleConfirm}>
                 {busy === "confirm" ? "Atribuindo..." : `Atribuir a ${affected} aluno(s)`}
               </Button>
             )}

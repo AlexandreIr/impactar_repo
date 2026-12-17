@@ -13,7 +13,7 @@ export function CourseCard({ course, position }: { course: CourseCardData; posit
     <div className="group relative h-full">
       <Card className="h-full overflow-hidden pt-0 transition-shadow group-hover:shadow-md">
         <Thumbnail src={course.thumbnailUrl} />
-        <CardContent className="space-y-2">
+        <CardContent className="space-y-2 wrap-anywhere">
           <div className="flex items-start justify-between gap-2">
             <h3 className="font-semibold leading-snug">
               {position !== undefined && <span className="mr-1.5 text-muted-foreground">{position}.</span>}

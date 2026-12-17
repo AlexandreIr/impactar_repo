@@ -10,7 +10,7 @@ export function PublicHeader() {
         <Link href="/validar" aria-label="Validar certificado">
           <Logo size="sm" />
         </Link>
-        <Link href="/login" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link href="/login" className="flex min-h-10 items-center px-2 text-sm text-muted-foreground hover:text-foreground">
           Entrar
         </Link>
       </div>

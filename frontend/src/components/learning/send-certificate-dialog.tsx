@@ -49,7 +49,7 @@ export function SendCertificateDialog({ certificate, onOpenChange }: SendCertifi
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent compact className="md:max-w-md">
         <DialogHeader>
           <DialogTitle>Enviar por e-mail</DialogTitle>
           <DialogDescription>

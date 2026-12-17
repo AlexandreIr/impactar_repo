@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { getErrorMessage } from "@/lib/api";
 import { ROLE_LABELS, ROLES } from "@/lib/roles";
 import { userService } from "@/services/user-service";
@@ -50,9 +51,6 @@ interface UserFormDialogProps {
   user?: UserSummary;
   onSaved: () => void;
 }
-
-const selectClassName =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 export function UserFormDialog({ open, onOpenChange, user, onSaved }: UserFormDialogProps) {
   const isEdit = !!user;
@@ -102,7 +100,7 @@ export function UserFormDialog({ open, onOpenChange, user, onSaved }: UserFormDi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="md:max-w-md">
         <DialogHeader>
           <DialogTitle>{isEdit ? "Editar usuário" : "Novo usuário"}</DialogTitle>
           <DialogDescription>
@@ -135,13 +133,13 @@ export function UserFormDialog({ open, onOpenChange, user, onSaved }: UserFormDi
 
           <div className="space-y-2">
             <Label htmlFor="role">Perfil</Label>
-            <select id="role" className={selectClassName} {...register("role")}>
+            <NativeSelect id="role" {...register("role")}>
               {ROLES.map((role) => (
                 <option key={role} value={role}>
                   {ROLE_LABELS[role]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
 
           <div className="space-y-2">

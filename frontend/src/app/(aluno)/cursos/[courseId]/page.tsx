@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, PlayCircle } from "lucide-react";
+import { PlayCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
+import { BackLink } from "@/components/back-link";
 import { LessonOutline } from "@/components/learning/lesson-outline";
 import { LinkifiedText } from "@/components/learning/linkified-text";
 import { MissingPrerequisites } from "@/components/learning/missing-prerequisites";
@@ -69,9 +70,7 @@ export default function StudentCoursePage() {
     <>
       <AppHeader title="Cursos" />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-        <Link href="/cursos" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> Cursos
-        </Link>
+        <BackLink href="/cursos">Cursos</BackLink>
 
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
           <div className="space-y-4">

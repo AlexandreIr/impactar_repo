@@ -90,7 +90,7 @@ export default function LoginPage() {
               <FieldError message={errors.password?.message} />
               <Link
                   href="/esqueci-senha"
-                  className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  className="inline-flex min-h-10 items-center text-sm text-muted-foreground underline-offset-4 md:min-h-0 hover:text-foreground hover:underline"
               >
                 Esqueci minha senha
               </Link>

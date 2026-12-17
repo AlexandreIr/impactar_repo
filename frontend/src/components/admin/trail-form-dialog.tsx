@@ -75,7 +75,7 @@ export function TrailFormDialog({ trail, onOpenChange, onSaved }: TrailFormDialo
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="md:max-w-lg">
         <DialogHeader>
           <DialogTitle>{isEdit ? "Editar trilha" : "Nova trilha"}</DialogTitle>
           <DialogDescription>

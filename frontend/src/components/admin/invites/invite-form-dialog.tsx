@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { getErrorMessage } from "@/lib/api";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { inviteService } from "@/services/invite-service";
@@ -43,9 +44,6 @@ const inviteSchema = z.object({
 });
 
 type InviteFormValues = z.infer<typeof inviteSchema>;
-
-const selectClassName =
-  "h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-8";
 
 interface InviteFormDialogProps {
   onOpenChange: (open: boolean) => void;
@@ -87,7 +85,7 @@ export function InviteFormDialog({ onOpenChange, onCreated }: InviteFormDialogPr
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="md:max-w-md">
         <DialogHeader>
           <DialogTitle>Novo convite</DialogTitle>
           <DialogDescription>Quem se cadastra pelo link entra sempre como aluno.</DialogDescription>
@@ -98,7 +96,6 @@ export function InviteFormDialog({ onOpenChange, onCreated }: InviteFormDialogPr
             <Label htmlFor="label">Nome interno</Label>
             <Input
               id="label"
-              className="h-10 sm:h-8"
               placeholder="Ex.: DE Norte 1 — professores"
               aria-invalid={!!errors.label}
               {...register("label")}
@@ -109,14 +106,14 @@ export function InviteFormDialog({ onOpenChange, onCreated }: InviteFormDialogPr
 
           <div className="space-y-2">
             <Label htmlFor="directorateId">Abrangência</Label>
-            <select id="directorateId" className={selectClassName} {...register("directorateId")}>
+            <NativeSelect id="directorateId" {...register("directorateId")}>
               <option value="">Geral (qualquer escola)</option>
               {directorates.map((directorate) => (
                 <option key={directorate.id} value={directorate.id}>
                   {directorate.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -125,7 +122,6 @@ export function InviteFormDialog({ onOpenChange, onCreated }: InviteFormDialogPr
               <Input
                 id="validUntil"
                 type="date"
-                className="h-10 sm:h-8"
                 min={todayInSaoPaulo()}
                 {...register("validUntil")}
               />
@@ -136,7 +132,6 @@ export function InviteFormDialog({ onOpenChange, onCreated }: InviteFormDialogPr
               <Input
                 id="maxUses"
                 inputMode="numeric"
-                className="h-10 sm:h-8"
                 aria-invalid={!!errors.maxUses}
                 {...register("maxUses")}
               />
@@ -151,7 +146,6 @@ export function InviteFormDialog({ onOpenChange, onCreated }: InviteFormDialogPr
               id="allowedEmailDomain"
               autoCapitalize="none"
               autoComplete="off"
-              className="h-10 sm:h-8"
               placeholder="professor.educacao.sp.gov.br"
               aria-invalid={!!errors.allowedEmailDomain}
               {...register("allowedEmailDomain")}
@@ -164,13 +158,12 @@ export function InviteFormDialog({ onOpenChange, onCreated }: InviteFormDialogPr
           <Button
             type="button"
             variant="outline"
-            className="h-10 sm:h-8"
             onClick={() => onOpenChange(false)}
             disabled={isSubmitting}
           >
             Cancelar
           </Button>
-          <Button type="submit" form="invite-form" className="h-10 sm:h-8" disabled={isSubmitting}>
+          <Button type="submit" form="invite-form" disabled={isSubmitting}>
             {isSubmitting ? "Gerando..." : "Gerar link"}
           </Button>
         </DialogFooter>

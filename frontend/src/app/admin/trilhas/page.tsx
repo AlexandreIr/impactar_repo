@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { TrailFormDialog } from "@/components/admin/trail-form-dialog";
@@ -53,7 +53,35 @@ export default function AdminTrailsPage() {
           </Button>
         </div>
 
-        <div className="overflow-x-auto rounded-md border">
+        {/* Celular: a única ação é editar, então o card inteiro é o link */}
+        <ul className="space-y-3 md:hidden">
+          {trails?.length === 0 && (
+            <li className="rounded-md border px-4 py-8 text-center text-sm text-muted-foreground">
+              Nenhuma trilha ainda.
+            </li>
+          )}
+          {trails?.map((trail) => (
+            <li key={trail.id}>
+              <Link
+                href={`/admin/trilhas/${trail.id}`}
+                className="flex items-center gap-3 rounded-lg border bg-card p-4 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <span className="min-w-0 flex-1 space-y-2">
+                  <span className="block font-medium wrap-anywhere">{trail.title}</span>
+                  <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                    {trail.courseCount} curso(s)
+                    <Badge variant={trail.published ? "default" : "secondary"}>
+                      {trail.published ? "Publicada" : "Rascunho"}
+                    </Badge>
+                  </span>
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        <div className="hidden overflow-x-auto rounded-md border md:block">
           <Table>
             <TableHeader>
               <TableRow>

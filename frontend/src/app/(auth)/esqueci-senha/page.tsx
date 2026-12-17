@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
                 <Button variant="outline" onClick={() => setSentTo(null)}>
                   Enviar novamente
                 </Button>
-                <Link href={LOGIN_PATH} className="text-center hover:text-foreground hover:underline">
+                <Link href={LOGIN_PATH} className="flex min-h-10 items-center justify-center text-center md:block md:min-h-0 hover:text-foreground hover:underline">
                   Voltar para o login
                 </Link>
               </div>
@@ -91,7 +91,7 @@ export default function ForgotPasswordPage() {
                 </Button>
                 <Link
                   href={LOGIN_PATH}
-                  className="block text-center text-sm text-muted-foreground hover:text-foreground hover:underline"
+                  className="flex min-h-10 items-center justify-center text-center md:block md:min-h-0 text-sm text-muted-foreground hover:text-foreground hover:underline"
                 >
                   Voltar para o login
                 </Link>

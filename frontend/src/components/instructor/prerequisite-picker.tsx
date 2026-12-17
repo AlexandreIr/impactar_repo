@@ -51,7 +51,6 @@ export function PrerequisitePicker({ id, options, value, onChange }: Prerequisit
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="size-10 sm:size-8"
                 aria-label={`Remover pré-requisito ${item.title}`}
                 onClick={() => onChange(value.filter((other) => other.id !== item.id))}
               >

@@ -82,7 +82,7 @@ export default function NoticesPage() {
             <p className="text-sm text-muted-foreground">As lidas são apagadas depois de 90 dias.</p>
           </div>
           {unread > 0 && (
-            <Button variant="outline" className="h-10 sm:h-8" onClick={handleMarkAll}>
+            <Button variant="outline" onClick={handleMarkAll}>
               Marcar todas como lidas
             </Button>
           )}
@@ -118,7 +118,6 @@ export default function NoticesPage() {
             </span>
             <Button
               variant="outline"
-              className="h-10 sm:h-8"
               disabled={loading || page === 0}
               onClick={() => goToPage(page - 1)}
             >
@@ -126,7 +125,6 @@ export default function NoticesPage() {
             </Button>
             <Button
               variant="outline"
-              className="h-10 sm:h-8"
               disabled={loading || page + 1 >= totalPages}
               onClick={() => goToPage(page + 1)}
             >

@@ -12,7 +12,7 @@ export function TrailCard({ trail }: { trail: TrailCardData }) {
     <Link href={`/trilhas/${trail.id}`} className="group block h-full">
       <Card className="h-full overflow-hidden pt-0 transition-shadow group-hover:shadow-md">
         <Thumbnail src={trail.thumbnailUrl} kind="trail" />
-        <CardContent className="space-y-2">
+        <CardContent className="space-y-2 wrap-anywhere">
           <div className="flex items-start justify-between gap-2">
             <h3 className="font-semibold leading-snug">{trail.title}</h3>
             <Badge variant="secondary">Trilha</Badge>

@@ -38,7 +38,7 @@ export function InviteLinkDialog({ created, onClose }: InviteLinkDialogProps) {
 
   return (
     <Dialog open onOpenChange={() => undefined}>
-      <DialogContent className="sm:max-w-md" showCloseButton={false}>
+      <DialogContent compact className="md:max-w-md" showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Convite criado</DialogTitle>
           <DialogDescription>
@@ -60,7 +60,7 @@ export function InviteLinkDialog({ created, onClose }: InviteLinkDialogProps) {
           </Button>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" className="h-10 sm:h-8" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             {copied ? "Concluir" : "Fechar sem copiar"}
           </Button>
         </DialogFooter>

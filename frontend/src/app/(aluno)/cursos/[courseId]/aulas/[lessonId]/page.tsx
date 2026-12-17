@@ -3,16 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, CheckCircle2, ExternalLink } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
+import { BackLink } from "@/components/back-link";
 import { LessonOutline } from "@/components/learning/lesson-outline";
 import { LinkifiedText } from "@/components/learning/linkified-text";
 import { YouTubePlayer } from "@/components/learning/youtube-player";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getErrorMessage, getErrorStatus } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { learningService } from "@/services/learning-service";
 import type { LessonPlayer, StudentCourse } from "@/types/learning";
 
@@ -105,14 +107,9 @@ export default function LessonPlayerPage() {
   return (
     <>
       <AppHeader title="Cursos" />
-      <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[1fr_340px]">
+      <main className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-5 px-4 py-4 md:grid-cols-[minmax(0,1fr)_260px] md:grid-rows-[auto_1fr] md:py-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-5">
-          <Link
-            href={`/cursos/${current.courseId}`}
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" /> {current.courseTitle}
-          </Link>
+          <BackLink href={`/cursos/${current.courseId}`}>{current.courseTitle}</BackLink>
 
           {current.videoId ? (
             <YouTubePlayer
@@ -131,11 +128,12 @@ export default function LessonPlayerPage() {
           )}
 
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0 wrap-anywhere">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{current.moduleTitle}</p>
               <h1 className="text-xl font-semibold">{current.title}</h1>
             </div>
             <Button
+              className="max-sm:w-full"
               variant={completed ? "secondary" : "default"}
               onClick={() => markCompleted(!completed)}
               disabled={saving}
@@ -166,6 +164,14 @@ export default function LessonPlayerPage() {
             )}
           </div>
 
+        </div>
+
+        {/* Celular: abaixo da aula e recolhido. A partir de md: coluna ao lado do vídeo. */}
+        <aside className="md:col-start-2 md:row-span-2 md:row-start-1">
+          <CourseContentCard key={current.id} course={course} currentLessonId={current.id} />
+        </aside>
+
+        <div className="min-w-0 space-y-5">
           {current.description && (
             <Card>
               <CardHeader>
@@ -190,9 +196,9 @@ export default function LessonPlayerPage() {
                         href={material.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+                        className="inline-flex min-h-10 items-center gap-2 text-sm wrap-anywhere text-primary hover:underline md:min-h-0"
                       >
-                        <ExternalLink className="size-4" /> {material.title}
+                        <ExternalLink className="size-4 shrink-0" /> {material.title}
                       </a>
                     </li>
                   ))}
@@ -201,22 +207,42 @@ export default function LessonPlayerPage() {
             </Card>
           )}
         </div>
-
-        <aside>
-          <Card className="lg:sticky lg:top-4">
-            <CardHeader>
-              <CardTitle className="text-base">Conteúdo do curso</CardTitle>
-            </CardHeader>
-            <CardContent className="max-h-[70vh] overflow-y-auto">
-              {course ? (
-                <LessonOutline course={course} currentLessonId={current.id} linkLessons />
-              ) : (
-                <p className="text-sm text-muted-foreground">Carregando...</p>
-              )}
-            </CardContent>
-          </Card>
-        </aside>
       </main>
     </>
+  );
+}
+
+function CourseContentCard({ course, currentLessonId }: { course: StudentCourse | null; currentLessonId: string }) {
+  const [open, setOpen] = useState(false); // só vale no celular; a partir de md a lista fica sempre visível
+
+  return (
+    <Card className="max-md:gap-0 max-md:py-0 md:sticky md:top-4">
+      <button
+        type="button"
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:hidden"
+        aria-expanded={open}
+        aria-controls="course-content"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="font-medium">Conteúdo do curso</span>
+        <span className="flex items-center gap-2 text-sm text-muted-foreground">
+          {course && `${course.progress.completedLessons} de ${course.progress.totalLessons} aulas`}
+          <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+        </span>
+      </button>
+      <CardHeader className="max-md:hidden">
+        <CardTitle className="text-base">Conteúdo do curso</CardTitle>
+      </CardHeader>
+      <CardContent
+        id="course-content"
+        className={cn("max-md:border-t max-md:py-4 md:max-h-[70vh] md:overflow-y-auto", !open && "max-md:hidden")}
+      >
+        {course ? (
+          <LessonOutline course={course} currentLessonId={currentLessonId} linkLessons />
+        ) : (
+          <p className="text-sm text-muted-foreground">Carregando...</p>
+        )}
+      </CardContent>
+    </Card>
   );
 }

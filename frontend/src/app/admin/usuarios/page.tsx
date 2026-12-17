@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { FileUp, Link2 } from "lucide-react";
+import { EllipsisVertical, FileUp, Link2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
@@ -10,6 +10,12 @@ import { UserFormDialog } from "@/components/admin/user-form-dialog";
 import { AppHeader } from "@/components/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -99,17 +105,17 @@ export default function AdminUsersPage() {
           <div className="grid grid-cols-2 gap-2 sm:flex">
             <Link
               href="/admin/usuarios/importar"
-              className={cn(buttonVariants({ variant: "outline" }), "h-10 sm:h-8")}
+              className={buttonVariants({ variant: "outline" })}
             >
               <FileUp /> Importar planilha
             </Link>
             <Link
               href="/admin/usuarios/convites"
-              className={cn(buttonVariants({ variant: "outline" }), "h-10 sm:h-8")}
+              className={buttonVariants({ variant: "outline" })}
             >
               <Link2 /> Convites
             </Link>
-            <Button className="col-span-2 h-10 sm:h-8" onClick={() => setFormDialog({ mode: "create" })}>
+            <Button className="col-span-2" onClick={() => setFormDialog({ mode: "create" })}>
               Novo usuário
             </Button>
           </div>
@@ -127,7 +133,43 @@ export default function AdminUsersPage() {
           </Button>
         </form>
 
-        <div className="overflow-x-auto rounded-md border">
+        {/* Celular: um card por usuário, com as ações no menu ⋯ */}
+        <ul className="space-y-3 md:hidden">
+          {!loading && users.length === 0 && (
+            <li className="rounded-md border px-4 py-8 text-center text-sm text-muted-foreground">
+              Nenhum usuário encontrado.
+            </li>
+          )}
+          {users.map((user) => (
+            <li key={user.id} className={cn("flex gap-2 rounded-lg border bg-card p-4", loading && "opacity-60")}>
+              <div className="min-w-0 flex-1 space-y-1 text-sm wrap-anywhere">
+                <p className="font-medium">{user.name}</p>
+                <p className="text-muted-foreground">{user.email}</p>
+                {user.schoolName && <p className="text-muted-foreground">{user.schoolName}</p>}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span>{ROLE_LABELS[user.role]}</span>
+                  <StatusBadge user={user} />
+                </div>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button variant="ghost" size="icon" className="-mt-2 -mr-2" />}
+                  aria-label={`Ações de ${user.name}`}
+                >
+                  <EllipsisVertical />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem onClick={() => setFormDialog({ mode: "edit", user })}>Editar</DropdownMenuItem>
+                  <DropdownMenuItem disabled={!user.active} onClick={() => setResetTarget(user)}>
+                    Reenviar acesso
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </li>
+          ))}
+        </ul>
+
+        <div className="hidden overflow-x-auto rounded-md border md:block">
           <Table>
             <TableHeader>
               <TableRow>

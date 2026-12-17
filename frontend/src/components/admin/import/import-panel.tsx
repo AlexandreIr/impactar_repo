@@ -130,7 +130,7 @@ export function ImportPanel({ type, instructions }: ImportPanelProps) {
           ref={inputRef}
           type="file"
           accept=".csv,text/csv"
-          className="text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-sm"
+          className="w-full min-w-0 text-sm file:mr-3 file:min-h-10 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-sm sm:w-auto md:file:min-h-0"
           onChange={(event) => selectFile(event.target.files?.[0] ?? null)}
           disabled={busy !== null}
         />
@@ -148,7 +148,7 @@ export function ImportPanel({ type, instructions }: ImportPanelProps) {
             <Badge variant="secondary">{summary.updated} a atualizar</Badge>
             <Badge variant="outline">{summary.unchanged} sem alteração</Badge>
             <Badge variant="destructive">{summary.errors} erro(s)</Badge>
-            <label className="ml-auto flex items-center gap-2">
+            <label className="flex min-h-10 items-center gap-2 sm:ml-auto">
               <input
                 type="checkbox"
                 className="size-4 accent-primary"
@@ -174,7 +174,7 @@ export function ImportPanel({ type, instructions }: ImportPanelProps) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-16">Linha</TableHead>
+                  <TableHead className="sticky left-0 w-16 bg-background">Linha</TableHead>
                   <TableHead>Situação</TableHead>
                   {preview.columns.map((column) => (
                     <TableHead key={column}>{COLUMN_LABELS[column] ?? column}</TableHead>
@@ -185,7 +185,7 @@ export function ImportPanel({ type, instructions }: ImportPanelProps) {
               <TableBody>
                 {rows.map((row) => (
                   <TableRow key={row.line}>
-                    <TableCell className="text-muted-foreground">{row.line}</TableCell>
+                    <TableCell className="sticky left-0 bg-background text-muted-foreground">{row.line}</TableCell>
                     <TableCell>
                       <Badge variant={STATUS_VARIANTS[row.status]}>{STATUS_LABELS[row.status]}</Badge>
                     </TableCell>

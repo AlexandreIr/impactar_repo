@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 
 import { ImportPanel } from "@/components/admin/import/import-panel";
 import { AppHeader } from "@/components/app-header";
+import { BackLink } from "@/components/back-link";
 import { cn } from "@/lib/utils";
 import type { ImportType } from "@/types/import";
 
@@ -28,12 +27,7 @@ export default function ImportsPage() {
     <>
       <AppHeader title="Administração" />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-        <Link
-          href="/admin/usuarios"
-          className="inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:min-h-0"
-        >
-          <ArrowLeft className="size-4" /> Voltar para usuários
-        </Link>
+        <BackLink href="/admin/usuarios">Voltar para usuários</BackLink>
 
         <div>
           <h2 className="text-xl font-semibold">Importações</h2>
@@ -51,7 +45,7 @@ export default function ImportsPage() {
               aria-selected={tab === item.type}
               onClick={() => setTab(item.type)}
               className={cn(
-                "-mb-px border-b-2 px-4 py-2 text-sm transition-colors",
+                "-mb-px min-h-10 border-b-2 px-4 py-2 text-sm transition-colors",
                 tab === item.type
                   ? "border-primary font-medium text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",

@@ -9,6 +9,7 @@ import { AssignmentStatusBadge } from "@/components/learning/assignment-info";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getErrorMessage } from "@/lib/api";
 import { formatDateOnly } from "@/lib/dates";
@@ -90,17 +91,17 @@ export function AssignmentsPanel({ trailId, published }: AssignmentsPanelProps) 
             <Input
               aria-label="Buscar aluno"
               placeholder="Buscar por nome ou e-mail"
-              className="h-10 sm:h-8 sm:max-w-sm"
+              className="sm:max-w-sm"
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
             />
-            <Button type="submit" variant="outline" className="h-10 sm:h-8">
+            <Button type="submit" variant="outline">
               Buscar
             </Button>
           </form>
-          <select
+          <NativeSelect
             aria-label="Filtrar por situação"
-            className="h-10 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-8"
+            className="sm:w-52"
             value={status}
             onChange={(event) => {
               setStatus(event.target.value as AssignmentStatus | "");
@@ -111,7 +112,7 @@ export function AssignmentsPanel({ trailId, published }: AssignmentsPanelProps) 
             <option value="EM_DIA">Em dia</option>
             <option value="ATRASADA">Atrasada</option>
             <option value="CONCLUIDA">Concluída</option>
-          </select>
+          </NativeSelect>
         </div>
 
         {!result && loading && <p className="text-sm text-muted-foreground">Carregando...</p>}
@@ -195,7 +196,6 @@ export function AssignmentsPanel({ trailId, published }: AssignmentsPanelProps) 
             </span>
             <Button
               variant="outline"
-              className="h-10 sm:h-8"
               disabled={loading || page === 0}
               onClick={() => refetch(page - 1)}
             >
@@ -203,7 +203,6 @@ export function AssignmentsPanel({ trailId, published }: AssignmentsPanelProps) 
             </Button>
             <Button
               variant="outline"
-              className="h-10 sm:h-8"
               disabled={loading || page + 1 >= totalPages}
               onClick={() => refetch(page + 1)}
             >

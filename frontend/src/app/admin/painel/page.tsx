@@ -10,6 +10,7 @@ import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -19,9 +20,6 @@ import { userService } from "@/services/user-service";
 import type { Dashboard, TrailStats } from "@/types/report";
 import type { TrailAdminSummary } from "@/types/trail";
 import type { DirectorateOption, SchoolOption } from "@/types/user";
-
-const selectClassName =
-  "h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-8";
 
 const PERIODS = [
   { value: "30", label: "Últimos 30 dias" },
@@ -149,7 +147,7 @@ export default function AdminDashboardPage() {
           <div className="space-y-1 sm:text-right">
             <Button
               variant="outline"
-              className="h-10 w-full sm:h-8 sm:w-auto"
+              className="w-full sm:w-auto"
               onClick={handleExport}
               disabled={exporting || loading || rowCount === 0}
             >
@@ -164,9 +162,8 @@ export default function AdminDashboardPage() {
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
             <Label htmlFor="directorate">Diretoria de ensino</Label>
-            <select
+            <NativeSelect
               id="directorate"
-              className={selectClassName}
               value={directorateId}
               onChange={(event) => {
                 setDirectorateId(event.target.value);
@@ -180,7 +177,7 @@ export default function AdminDashboardPage() {
                   {directorate.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="space-y-2">
             <Label htmlFor="school">Escola</Label>
@@ -197,9 +194,8 @@ export default function AdminDashboardPage() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="trail">Trilha</Label>
-            <select
+            <NativeSelect
               id="trail"
-              className={selectClassName}
               value={trailId}
               onChange={(event) => {
                 setTrailId(event.target.value);
@@ -212,7 +208,7 @@ export default function AdminDashboardPage() {
                   {trail.title}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         </div>
 
@@ -222,7 +218,6 @@ export default function AdminDashboardPage() {
             <p className="text-muted-foreground">Não foi possível carregar o painel.</p>
             <Button
               variant="outline"
-              className="h-10 sm:h-8"
               onClick={() => {
                 setLoading(true);
                 setReloadKey((key) => key + 1);
@@ -314,9 +309,9 @@ export default function AdminDashboardPage() {
             <Section
               title="Certificados emitidos"
               action={
-                <select
+                <NativeSelect
                   aria-label="Período dos certificados"
-                  className={cn(selectClassName, "sm:w-44")}
+                  className="sm:w-44"
                   value={period}
                   onChange={(event) => {
                     setPeriod(event.target.value);
@@ -328,7 +323,7 @@ export default function AdminDashboardPage() {
                       {item.label}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               }
             >
               <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -349,7 +344,7 @@ function isLate(key: keyof TrailStats, trail: TrailStats): boolean {
 
 function TrailLink({ trail }: { trail: TrailStats }) {
   return (
-    <Link href={`/admin/trilhas/${trail.id}`} className="font-medium wrap-anywhere hover:underline">
+    <Link href={`/admin/trilhas/${trail.id}`} className="inline-flex min-h-10 items-center font-medium wrap-anywhere hover:underline md:inline md:min-h-0">
       {trail.title}
     </Link>
   );

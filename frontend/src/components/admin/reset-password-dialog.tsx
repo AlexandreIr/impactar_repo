@@ -41,7 +41,7 @@ export function ResetPasswordDialog({ user, onOpenChange, onDone }: ResetPasswor
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent compact className="md:max-w-md">
         <DialogHeader>
           <DialogTitle>Reenviar acesso</DialogTitle>
           <DialogDescription>

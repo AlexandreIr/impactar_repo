@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 
 import { InviteFormDialog } from "@/components/admin/invites/invite-form-dialog";
 import { InviteLinkDialog } from "@/components/admin/invites/invite-link-dialog";
 import { AppHeader } from "@/components/app-header";
+import { BackLink } from "@/components/back-link";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -79,12 +78,7 @@ export default function AdminInvitesPage() {
     <>
       <AppHeader title="Administração" />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-        <Link
-          href="/admin/usuarios"
-          className="inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:min-h-0"
-        >
-          <ArrowLeft className="size-4" /> Voltar para usuários
-        </Link>
+        <BackLink href="/admin/usuarios">Voltar para usuários</BackLink>
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -93,7 +87,7 @@ export default function AdminInvitesPage() {
               Links para os professores criarem a própria conta. Revogar vale na hora.
             </p>
           </div>
-          <Button className="h-10 sm:h-8" onClick={() => setCreating(true)}>
+          <Button onClick={() => setCreating(true)}>
             Novo convite
           </Button>
         </div>
@@ -180,7 +174,6 @@ export default function AdminInvitesPage() {
             </span>
             <Button
               variant="outline"
-              className="h-10 sm:h-8"
               disabled={loading || page === 0}
               onClick={() => refetch(page - 1)}
             >
@@ -188,7 +181,6 @@ export default function AdminInvitesPage() {
             </Button>
             <Button
               variant="outline"
-              className="h-10 sm:h-8"
               disabled={loading || page + 1 >= totalPages}
               onClick={() => refetch(page + 1)}
             >

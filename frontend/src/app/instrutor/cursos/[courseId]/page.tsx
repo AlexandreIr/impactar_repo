@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
+import { BackLink } from "@/components/back-link";
 import { ConfirmDialog, type ConfirmDialogProps } from "@/components/confirm-dialog";
 import { CourseFormDialog } from "@/components/instructor/course-form-dialog";
 import { LessonFormDialog } from "@/components/instructor/lesson-form-dialog";
@@ -123,12 +123,7 @@ export default function CourseEditorPage() {
     <>
       <AppHeader title="Área do Instrutor" />
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-8">
-        <Link
-          href="/instrutor"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> Cursos
-        </Link>
+        <BackLink href="/instrutor">Cursos</BackLink>
 
         <Card>
           <CardContent className="flex flex-col gap-4 sm:flex-row">

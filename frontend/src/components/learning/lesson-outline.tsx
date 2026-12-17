@@ -27,7 +27,7 @@ export function LessonOutline({ course, currentLessonId, linkLessons }: LessonOu
 
       {course.modules.map((courseModule, moduleIndex) => (
         <div key={courseModule.id} className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-wide wrap-anywhere text-muted-foreground">
             Módulo {moduleIndex + 1} · {courseModule.title}
           </p>
           <ul className="space-y-0.5">
@@ -42,11 +42,11 @@ export function LessonOutline({ course, currentLessonId, linkLessons }: LessonOu
                       lesson.completed ? "text-primary" : "text-muted-foreground",
                     )}
                   />
-                  <span className="line-clamp-2">{lesson.title}</span>
+                  <span className="line-clamp-2 wrap-anywhere">{lesson.title}</span>
                 </>
               );
               const className = cn(
-                "flex items-start gap-2 rounded-md px-2 py-1.5 text-sm",
+                "flex min-h-10 items-center gap-2 rounded-md px-2 py-1.5 text-sm md:min-h-0 md:items-start",
                 current && "bg-muted font-medium",
                 linkLessons && !current && "hover:bg-muted/60",
               );

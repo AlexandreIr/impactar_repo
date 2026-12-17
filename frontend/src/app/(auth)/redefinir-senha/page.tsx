@@ -90,7 +90,7 @@ export default function ResetPasswordPage() {
               </Link>
               <Link
                 href={LOGIN_PATH}
-                className="text-center text-sm text-muted-foreground hover:text-foreground hover:underline"
+                className="flex min-h-10 items-center justify-center text-center md:block md:min-h-0 text-sm text-muted-foreground hover:text-foreground hover:underline"
               >
                 Voltar para o login
               </Link>

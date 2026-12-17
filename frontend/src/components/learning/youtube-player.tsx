@@ -128,7 +128,8 @@ export function YouTubePlayer({ videoId, startSeconds, onProgress, onEnded }: Yo
   return (
     <div
       ref={containerRef}
-      className="aspect-video w-full overflow-hidden rounded-lg bg-black [&>iframe]:h-full [&>iframe]:w-full"
+      // No celular ocupa a largura toda da tela (compensa o px-4 da página)
+      className="-mx-4 aspect-video overflow-hidden bg-black md:mx-0 md:rounded-lg [&>iframe]:h-full [&>iframe]:w-full"
     />
   );
 }

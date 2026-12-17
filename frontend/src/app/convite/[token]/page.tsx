@@ -276,7 +276,7 @@ export default function InviteSignupPage() {
                 </Button>
                 <Link
                   href={LOGIN_PATH}
-                  className="block py-2 text-center text-sm text-muted-foreground hover:text-foreground hover:underline"
+                  className="flex min-h-10 items-center justify-center text-sm text-muted-foreground hover:text-foreground hover:underline"
                 >
                   Já tenho conta
                 </Link>

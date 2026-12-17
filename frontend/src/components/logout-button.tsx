@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { LOGIN_PATH } from "@/lib/auth";
 import { authService } from "@/services/auth-service";
 
-export function LogoutButton() {
+export function LogoutButton({ className }: { className?: string }) {
   const [pending, setPending] = useState(false);
 
   async function handleLogout() {
@@ -19,7 +19,7 @@ export function LogoutButton() {
   }
 
   return (
-    <Button variant="outline" size="sm" onClick={handleLogout} disabled={pending}>
+    <Button variant="outline" size="sm" className={className} onClick={handleLogout} disabled={pending}>
       {pending ? "Saindo..." : "Sair"}
     </Button>
   );
