@@ -7,6 +7,13 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 const apiUrl = process.env.API_URL ?? "http://localhost:8080";
 
 const nextConfig: NextConfig = {
+  // Importações e convites passaram para dentro de Usuários: favoritos antigos continuam funcionando
+  async redirects() {
+    return [
+      { source: "/admin/importacoes", destination: "/admin/usuarios/importar", permanent: true },
+      { source: "/admin/convites", destination: "/admin/usuarios/convites", permanent: true },
+    ];
+  },
   async rewrites() {
     return [
       {

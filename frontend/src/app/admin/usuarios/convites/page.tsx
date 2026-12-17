@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 
 import { InviteFormDialog } from "@/components/admin/invites/invite-form-dialog";
@@ -77,6 +79,13 @@ export default function AdminInvitesPage() {
     <>
       <AppHeader title="Administração" />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+        <Link
+          href="/admin/usuarios"
+          className="inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:min-h-0"
+        >
+          <ArrowLeft className="size-4" /> Voltar para usuários
+        </Link>
+
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold">Convites</h2>

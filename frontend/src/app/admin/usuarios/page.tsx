@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { FileUp, Link2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
 import { UserFormDialog } from "@/components/admin/user-form-dialog";
 import { AppHeader } from "@/components/app-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -19,6 +21,7 @@ import {
 } from "@/components/ui/table";
 import { getErrorMessage } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/roles";
+import { cn } from "@/lib/utils";
 import { userService } from "@/services/user-service";
 import type { PageResponse } from "@/types/api";
 import type { UserSummary } from "@/types/user";
@@ -93,7 +96,23 @@ export default function AdminUsersPage() {
               {result ? `${result.totalElements} usuário(s)` : "Carregando..."}
             </p>
           </div>
-          <Button onClick={() => setFormDialog({ mode: "create" })}>Novo usuário</Button>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Link
+              href="/admin/usuarios/importar"
+              className={cn(buttonVariants({ variant: "outline" }), "h-10 sm:h-8")}
+            >
+              <FileUp /> Importar planilha
+            </Link>
+            <Link
+              href="/admin/usuarios/convites"
+              className={cn(buttonVariants({ variant: "outline" }), "h-10 sm:h-8")}
+            >
+              <Link2 /> Convites
+            </Link>
+            <Button className="col-span-2 h-10 sm:h-8" onClick={() => setFormDialog({ mode: "create" })}>
+              Novo usuário
+            </Button>
+          </div>
         </div>
 
         <form onSubmit={handleSearch} className="flex gap-2">

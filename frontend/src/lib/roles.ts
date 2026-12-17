@@ -16,9 +16,8 @@ export interface NavItem {
 /** Menu do cabeçalho por perfil. */
 export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   ADMIN: [
+    { href: "/admin/painel", label: "Painel" },
     { href: "/admin/usuarios", label: "Usuários" },
-    { href: "/admin/importacoes", label: "Importações" },
-    { href: "/admin/convites", label: "Convites" },
     { href: "/admin/trilhas", label: "Trilhas" },
     { href: "/instrutor", label: "Cursos" },
     { href: "/cursos", label: "Área do aluno" },
