@@ -7,6 +7,7 @@ import { UserRound } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
 import { LogoutButton } from "@/components/logout-button";
+import { NoticeBell } from "@/components/notices/notice-bell";
 import { homeFor } from "@/lib/auth";
 import { NAV_BY_ROLE } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -52,6 +53,7 @@ export function AppHeader({ title }: { title: string }) {
           )}
         </div>
         <div className="flex items-center gap-3">
+          {me && <NoticeBell />}
           {me && (
             <Link
               href="/perfil"
