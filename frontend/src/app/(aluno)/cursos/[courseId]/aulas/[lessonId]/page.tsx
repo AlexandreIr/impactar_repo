@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 
@@ -10,7 +10,8 @@ import { AppHeader } from "@/components/app-header";
 import { BackLink } from "@/components/back-link";
 import { LessonOutline } from "@/components/learning/lesson-outline";
 import { LinkifiedText } from "@/components/learning/linkified-text";
-import { YouTubePlayer } from "@/components/learning/youtube-player";
+import { YouTubePlayer, type YouTubePlayerHandle } from "@/components/learning/youtube-player";
+import { LessonNotes } from "@/components/notes/lesson-notes";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getErrorMessage, getErrorStatus } from "@/lib/api";
@@ -21,6 +22,11 @@ import type { LessonPlayer, StudentCourse } from "@/types/learning";
 export default function LessonPlayerPage() {
   const { courseId, lessonId } = useParams<{ courseId: string; lessonId: string }>();
   const router = useRouter();
+  const playerRef = useRef<YouTubePlayerHandle>(null);
+
+  // ?t=754: link de uma anotação para o momento do vídeo
+  const momentParam = useSearchParams().get("t");
+  const moment = momentParam && /^\d{1,5}$/.test(momentParam) ? Number(momentParam) : null;
 
   const [lesson, setLesson] = useState<LessonPlayer | null>(null);
   const [completed, setCompleted] = useState(false);
@@ -115,7 +121,9 @@ export default function LessonPlayerPage() {
             <YouTubePlayer
               key={current.id}
               videoId={current.videoId}
-              startSeconds={current.lastPositionSeconds}
+              ref={playerRef}
+              startSeconds={moment ?? current.lastPositionSeconds}
+              exactStart={moment !== null}
               onProgress={(seconds) => learningService.savePosition(current.id, seconds).catch(() => undefined)}
               onEnded={() => {
                 if (!completed) markCompleted(true);
@@ -172,6 +180,14 @@ export default function LessonPlayerPage() {
         </aside>
 
         <div className="min-w-0 space-y-5">
+          <LessonNotes
+            key={current.id}
+            lessonId={current.id}
+            lessonTitle={current.title}
+            getPosition={() => (current.videoId ? (playerRef.current?.getPosition() ?? 0) : null)}
+            onSeek={(seconds) => playerRef.current?.seekTo(seconds)}
+          />
+
           {current.description && (
             <Card>
               <CardHeader>

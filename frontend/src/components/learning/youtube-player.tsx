@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 
 // ---------------------------------------------------------------------------
 // Tipos mínimos da YouTube IFrame API
 // ---------------------------------------------------------------------------
 interface YTPlayer {
   getCurrentTime?: () => number;
+  seekTo?: (seconds: number, allowSeekAhead: boolean) => void;
+  playVideo?: () => void;
   getDuration?: () => number;
   cueVideoById?: (options: { videoId: string; startSeconds?: number }) => void;
   destroy: () => void;
@@ -57,10 +59,20 @@ const REPORT_INTERVAL_MS = 15_000;
 /** Parou a menos disto do fim: conta como assistido e a próxima abertura começa do início. */
 const END_MARGIN_SECONDS = 5;
 
+export interface YouTubePlayerHandle {
+  /** Segundo atual (0 enquanto o player carrega). */
+  getPosition: () => number;
+  /** Vai para o segundo, toca e traz o vídeo para a tela. */
+  seekTo: (seconds: number) => void;
+}
+
 interface YouTubePlayerProps {
+  ref?: Ref<YouTubePlayerHandle>;
   videoId: string;
   /** Segundo em que o vídeo começa (retomada). */
   startSeconds: number;
+  /** Momento escolhido (link de anotação): vale mesmo a poucos segundos do fim. */
+  exactStart?: boolean;
   /** Posição atual: a cada 15 s tocando, ao pausar, ao sair da aula ou da aba. No fim do vídeo, 0. */
   onProgress: (seconds: number) => void;
   onEnded?: () => void;
@@ -70,8 +82,16 @@ interface YouTubePlayerProps {
  * Player do YouTube com retomada e registro de posição. Vídeo assistido até o fim recomeça do início.
  * Use key={lessonId} para recriar o player ao trocar de aula.
  */
-export function YouTubePlayer({ videoId, startSeconds, onProgress, onEnded }: YouTubePlayerProps) {
+export function YouTubePlayer({
+  ref,
+  videoId,
+  startSeconds,
+  exactStart = false,
+  onProgress,
+  onEnded,
+}: YouTubePlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const playerRef = useRef<YTPlayer | null>(null);
   const onProgressRef = useRef(onProgress);
   const onEndedRef = useRef(onEnded);
 
@@ -79,6 +99,19 @@ export function YouTubePlayer({ videoId, startSeconds, onProgress, onEnded }: Yo
     onProgressRef.current = onProgress;
     onEndedRef.current = onEnded;
   });
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      getPosition: () => Math.floor(playerRef.current?.getCurrentTime?.() ?? 0),
+      seekTo: (seconds) => {
+        playerRef.current?.seekTo?.(seconds, true);
+        playerRef.current?.playVideo?.();
+        containerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      },
+    }),
+    [],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -118,7 +151,7 @@ export function YouTubePlayer({ videoId, startSeconds, onProgress, onEnded }: Yo
         events: {
           onReady: () => {
             const duration = player?.getDuration?.() ?? 0;
-            if (startSeconds > 0 && duration > 0 && startSeconds >= duration - END_MARGIN_SECONDS) {
+            if (!exactStart && startSeconds > 0 && duration > 0 && startSeconds >= duration - END_MARGIN_SECONDS) {
               player?.cueVideoById?.({ videoId, startSeconds: 0 });
               save(0);
             }
@@ -138,6 +171,7 @@ export function YouTubePlayer({ videoId, startSeconds, onProgress, onEnded }: Yo
           },
         },
       });
+      playerRef.current = player;
     });
 
     return () => {
@@ -146,9 +180,10 @@ export function YouTubePlayer({ videoId, startSeconds, onProgress, onEnded }: Yo
       document.removeEventListener("visibilitychange", onVisibilityChange);
       report();
       player?.destroy();
+      playerRef.current = null;
       container.innerHTML = "";
     };
-  }, [videoId, startSeconds]);
+  }, [videoId, startSeconds, exactStart]);
 
   return (
     <div

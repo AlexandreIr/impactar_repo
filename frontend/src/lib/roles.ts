@@ -21,15 +21,18 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { href: "/admin/trilhas", label: "Trilhas" },
     { href: "/instrutor", label: "Cursos" },
     { href: "/cursos", label: "Área do aluno" },
+    { href: "/anotacoes", label: "Anotações" },
     { href: "/certificados", label: "Certificados" },
   ],
   INSTRUCTOR: [
     { href: "/instrutor", label: "Meus cursos" },
     { href: "/cursos", label: "Área do aluno" },
+    { href: "/anotacoes", label: "Anotações" },
     { href: "/certificados", label: "Certificados" },
   ],
   STUDENT: [
     { href: "/cursos", label: "Cursos" },
+    { href: "/anotacoes", label: "Anotações" },
     { href: "/certificados", label: "Certificados" },
   ],
 };

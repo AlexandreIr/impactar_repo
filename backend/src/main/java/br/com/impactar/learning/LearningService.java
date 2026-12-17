@@ -377,7 +377,9 @@ public class LearningService {
                 .orElseThrow(() -> ApiException.notFound("Trilha não encontrada."));
     }
 
-    private Lesson enrolledLesson(UUID lessonId, CurrentUser user) {
+    /** Aula que o usuário pode abrir agora: visível, matriculado e sem pré-requisito pendente (senão 404/403). */
+    @Transactional(readOnly = true)
+    public Lesson enrolledLesson(UUID lessonId, CurrentUser user) {
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> ApiException.notFound("Aula não encontrada."));
         Course course = lesson.getModule().getCourse();
