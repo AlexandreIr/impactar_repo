@@ -120,6 +120,25 @@ class CertificateIssuerTest {
         assertEquals(40, issued.getFirst().getWorkloadHours());
     }
 
+    @Test
+    void certifiedCourseCountsForTheTrailEvenWithPendingLessons() {
+        Course course = course("Curso A", 10);
+        enroll(course);
+        when(certificateRepository.findCertifiedCourseIds(userId)).thenReturn(Set.of(course.getId()));
+
+        Trail trail = new Trail("Formação Inicial", null, null, UUID.randomUUID());
+        ReflectionTestUtils.setField(trail, "id", UUID.randomUUID());
+        trail.getCourses().add(new TrailCourse(trail, course, 0));
+        when(trailEnrollmentRepository.findTrailIdsByUserId(userId)).thenReturn(Set.of(trail.getId()));
+        when(trailRepository.findAllById(Set.of(trail.getId()))).thenReturn(List.of(trail));
+        progress(Map.of(course.getId(), ProgressInfo.of(3, 4)));
+
+        List<Certificate> issued = issuer.issuePending(userId);
+
+        assertEquals(1, issued.size());
+        assertEquals(Certificate.Kind.TRAIL, issued.getFirst().getKind());
+    }
+
     private Course course(String title, Integer hours) {
         Course course = new Course(instructor, title, null, null, hours);
         course.setPublished(true);

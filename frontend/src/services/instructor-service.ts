@@ -3,11 +3,13 @@ import type {
   CourseDetail,
   CourseInput,
   CourseModule,
+  CoursePrerequisite,
   CourseSummary,
   Lesson,
   LessonInput,
   Material,
   MaterialInput,
+  PrerequisiteOption,
 } from "@/types/course";
 
 export const instructorService = {
@@ -39,6 +41,26 @@ export const instructorService = {
 
   async deleteCourse(id: string): Promise<void> {
     await api.delete(`/instructor/courses/${id}`);
+  },
+
+  // ---------------------------------------------------------------- pré-requisitos
+  /** Cursos publicados, inclusive de outros instrutores. */
+  async prerequisiteOptions(): Promise<PrerequisiteOption[]> {
+    const { data } = await api.get<PrerequisiteOption[]>("/instructor/prerequisite-options");
+    return data;
+  },
+
+  async listPrerequisites(courseId: string): Promise<CoursePrerequisite[]> {
+    const { data } = await api.get<CoursePrerequisite[]>(`/instructor/courses/${courseId}/prerequisites`);
+    return data;
+  },
+
+  /** Lista completa; ciclo = 409. */
+  async setPrerequisites(courseId: string, courseIds: string[]): Promise<CoursePrerequisite[]> {
+    const { data } = await api.put<CoursePrerequisite[]>(`/instructor/courses/${courseId}/prerequisites`, {
+      courseIds,
+    });
+    return data;
   },
 
   // ---------------------------------------------------------------- módulos

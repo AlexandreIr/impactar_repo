@@ -8,7 +8,7 @@ import type { StudentCourse } from "@/types/learning";
 interface LessonOutlineProps {
   course: StudentCourse;
   currentLessonId?: string;
-  /** Sem matrícula as aulas aparecem sem link. */
+  /** Sem matrícula ou com pré-requisito pendente, as aulas aparecem sem link. */
   linkLessons: boolean;
 }
 

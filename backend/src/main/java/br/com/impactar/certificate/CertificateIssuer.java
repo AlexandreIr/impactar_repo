@@ -26,7 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Emissão automática de certificados (regra do MVP):
  *   Curso:  matriculado e 100% das aulas concluídas.
- *   Trilha: inscrito na trilha e 100% em todos os cursos publicados dela (ao menos 1).
+ *   Trilha: inscrito na trilha e todos os cursos publicados dela concluídos (ao menos 1):
+ *           100% das aulas ou certificado do curso já emitido.
  * Idempotente: cada usuário recebe no máximo um certificado por curso e por trilha.
  */
 @Component
@@ -89,7 +90,8 @@ public class CertificateIssuer {
 
         for (Trail trail : trails) {
             List<Course> courses = publishedCourses(trail);
-            boolean complete = !courses.isEmpty() && courses.stream().allMatch(course -> isComplete(progress, course));
+            boolean complete = !courses.isEmpty() && courses.stream().allMatch(
+                    course -> certifiedCourses.contains(course.getId()) || isComplete(progress, course));
             if (complete && !certifiedTrails.contains(trail.getId())) {
                 issued.add(certificateRepository.save(Certificate.forTrail(
                         userId, trail.getId(), uniqueCode(), user.getName(),

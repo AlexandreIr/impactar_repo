@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { AppHeader } from "@/components/app-header";
 import { LessonOutline } from "@/components/learning/lesson-outline";
 import { LinkifiedText } from "@/components/learning/linkified-text";
+import { MissingPrerequisites } from "@/components/learning/missing-prerequisites";
 import { Thumbnail } from "@/components/learning/thumbnail";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -83,7 +84,17 @@ export default function StudentCoursePage() {
               </p>
             </div>
 
-            {course.enrolled ? (
+            {course.locked && (
+              <div className="rounded-lg border bg-card p-4">
+                <MissingPrerequisites courses={course.missingPrerequisites} />
+              </div>
+            )}
+
+            {course.locked ? (
+              <Button size="lg" disabled>
+                {course.enrolled ? ctaLabel : "Matricular-se"}
+              </Button>
+            ) : course.enrolled ? (
               path && (
                 <Link href={path} className={buttonVariants({ size: "lg" })}>
                   <PlayCircle className="size-4" /> {ctaLabel}
@@ -103,7 +114,7 @@ export default function StudentCoursePage() {
               <CardTitle className="text-base">Conteúdo do curso</CardTitle>
             </CardHeader>
             <CardContent>
-              <LessonOutline course={course} linkLessons={course.enrolled} />
+              <LessonOutline course={course} linkLessons={course.enrolled && !course.locked} />
             </CardContent>
           </Card>
         </div>

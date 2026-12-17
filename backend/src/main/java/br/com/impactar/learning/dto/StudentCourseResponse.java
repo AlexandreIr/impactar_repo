@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import br.com.impactar.learning.ProgressInfo;
+import br.com.impactar.prerequisite.dto.CourseRef;
 
 /** Página do curso para o aluno: dados, progresso, aula de retomada e sumário. */
 public record StudentCourseResponse(
@@ -16,7 +17,9 @@ public record StudentCourseResponse(
         boolean enrolled,
         ProgressInfo progress,
         UUID resumeLessonId,
-        List<OutlineModule> modules
+        List<OutlineModule> modules,
+        boolean locked,
+        List<CourseRef> missingPrerequisites
 ) {
 
     public record OutlineModule(UUID id, String title, List<OutlineLesson> lessons) {

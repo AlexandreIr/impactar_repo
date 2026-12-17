@@ -22,6 +22,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import br.com.impactar.auth.CurrentUser;
+import br.com.impactar.certificate.CertificateIssuer;
 import br.com.impactar.notice.NoticeKind;
 import br.com.impactar.notice.NoticeService;
 import br.com.impactar.shared.ApiException;
@@ -48,8 +49,9 @@ class TrailAssignmentServiceTest {
     private final TrailRepository trailRepository = mock(TrailRepository.class);
     private final TrailAssignmentStore store = mock(TrailAssignmentStore.class);
     private final NoticeService noticeService = mock(NoticeService.class);
+    private final CertificateIssuer certificateIssuer = mock(CertificateIssuer.class);
     private final TrailAssignmentService service = new TrailAssignmentService(
-            trailRepository, store, noticeService, Clock.fixed(NOW, ZoneOffset.UTC));
+            trailRepository, store, noticeService, certificateIssuer, Clock.fixed(NOW, ZoneOffset.UTC));
 
     private final CurrentUser admin = new CurrentUser(UUID.randomUUID(), Role.ADMIN);
     private final UUID trailId = UUID.randomUUID();
@@ -104,6 +106,17 @@ class TrailAssignmentServiceTest {
         verify(store).assign(trailId, affected, true, DUE, admin.id(), NOW);
         verify(noticeService).notifyAll(affected, NoticeKind.TRAIL_ASSIGNED, "Você recebeu a trilha Alfabetização",
                 "Trilha obrigatória. Prazo: 28/02/2027.", "/trilhas/" + trailId);
+    }
+
+    @Test
+    void studentWhoHadAlreadyConcludedEveryCourseGetsTheTrailCertificate() {
+        when(store.concludedWithoutCertificate(trailId, List.of(newStudent, selfEnrolled)))
+                .thenReturn(List.of(selfEnrolled));
+
+        service.assign(trailId, request(true, DUE), admin);
+
+        verify(certificateIssuer).issuePending(selfEnrolled);
+        verify(certificateIssuer, never()).issuePending(newStudent);
     }
 
     @Test

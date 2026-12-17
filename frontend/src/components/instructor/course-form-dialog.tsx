@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { FieldError } from "@/components/field-error";
+import { PrerequisitePicker } from "@/components/instructor/prerequisite-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { getErrorMessage } from "@/lib/api";
 import { authService } from "@/services/auth-service";
 import { instructorService } from "@/services/instructor-service";
-import type { CourseDetail } from "@/types/course";
+import type { CourseDetail, CoursePrerequisite, PrerequisiteOption } from "@/types/course";
 
 const courseSchema = z.object({
   title: z.string().trim().min(1, "Informe o título do curso.").max(200, "Máximo de 200 caracteres."),
@@ -77,11 +78,53 @@ export function CourseFormDialog({ course, onOpenChange, onSaved }: CourseFormDi
       .catch(() => undefined);
   }, []);
 
+  // Pré-requisitos: null = carregando ou falhou; nesse caso, salvar o curso não mexe neles
+  const courseId = course?.id;
+  const [options, setOptions] = useState<PrerequisiteOption[]>([]);
+  const [prerequisites, setPrerequisites] = useState<CoursePrerequisite[] | null>(null);
+  const [prerequisitesChanged, setPrerequisitesChanged] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      instructorService.prerequisiteOptions(),
+      courseId ? instructorService.listPrerequisites(courseId) : Promise.resolve([]),
+    ])
+      .then(([published, current]) => {
+        if (cancelled) return;
+        setOptions(published.filter((option) => option.id !== courseId));
+        setPrerequisites(current);
+      })
+      .catch((error) => {
+        if (!cancelled) toast.error(getErrorMessage(error));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId]);
+
+  async function savePrerequisites(id: string) {
+    if (!prerequisites || !prerequisitesChanged) return;
+    await instructorService.setPrerequisites(
+      id,
+      prerequisites.map((item) => item.id),
+    );
+    setPrerequisitesChanged(false);
+  }
+
   async function onSubmit(values: CourseFormValues) {
     try {
-      const saved = course
-        ? await instructorService.updateCourse(course.id, values)
-        : await instructorService.createCourse(values);
+      let saved: CourseDetail;
+      if (course) {
+        // Antes dos dados: se formar um ciclo, nada é salvo e o formulário continua aberto
+        await savePrerequisites(course.id);
+        saved = await instructorService.updateCourse(course.id, values);
+      } else {
+        saved = await instructorService.createCourse(values);
+        // O curso já existe: um erro aqui não pode manter o formulário aberto e criar outro igual
+        await savePrerequisites(saved.id).catch((error) =>
+          toast.error(`O curso foi criado sem os pré-requisitos. ${getErrorMessage(error)}`),
+        );
+      }
       toast.success(isEdit ? "Curso atualizado." : "Curso criado.");
       onSaved(saved);
       onOpenChange(false);
@@ -138,6 +181,24 @@ export function CourseFormDialog({ course, onOpenChange, onSaved }: CourseFormDi
             <Textarea id="description" rows={5} aria-invalid={!!errors.description} {...register("description")} />
             <FieldError message={errors.description?.message} />
           </div>
+
+          {prerequisites && (
+            <div className="space-y-2">
+              <Label htmlFor="prerequisites">Pré-requisitos (opcional)</Label>
+              <PrerequisitePicker
+                id="prerequisites"
+                options={options}
+                value={prerequisites}
+                onChange={(next) => {
+                  setPrerequisites(next);
+                  setPrerequisitesChanged(true);
+                }}
+              />
+              <p className="text-xs text-muted-foreground">
+                O aluno só acessa este curso depois de concluir todos eles. Quem já concluiu este curso não é bloqueado.
+              </p>
+            </div>
+          )}
 
           {isAdmin && (
             <fieldset className="space-y-3 rounded-lg border p-3">

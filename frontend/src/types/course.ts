@@ -69,3 +69,14 @@ export interface MaterialInput {
   title: string;
   url: string;
 }
+
+/** Curso que pode ser exigido (GET /instructor/prerequisite-options). */
+export interface PrerequisiteOption {
+  id: string;
+  title: string;
+}
+
+export interface CoursePrerequisite extends PrerequisiteOption {
+  /** false = não é cobrado enquanto estiver despublicado. */
+  published: boolean;
+}

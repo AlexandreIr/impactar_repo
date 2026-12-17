@@ -30,6 +30,8 @@ import br.com.impactar.learning.dto.StudentCourseResponse.OutlineModule;
 import br.com.impactar.learning.dto.StudentTrailResponse;
 import br.com.impactar.learning.dto.TrailAssignmentInfo;
 import br.com.impactar.learning.dto.TrailCardResponse;
+import br.com.impactar.prerequisite.PrerequisiteService;
+import br.com.impactar.prerequisite.dto.CourseRef;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.trail.Trail;
 import br.com.impactar.trail.TrailCourse;
@@ -59,6 +61,7 @@ public class LearningService {
     private final ProgressCalculator progressCalculator;
     private final CertificateIssuer certificateIssuer;
     private final CertificateRepository certificateRepository;
+    private final PrerequisiteService prerequisiteService;
     private final Clock clock;
 
     public LearningService(CourseRepository courseRepository,
@@ -70,6 +73,7 @@ public class LearningService {
                            ProgressCalculator progressCalculator,
                            CertificateIssuer certificateIssuer,
                            CertificateRepository certificateRepository,
+                           PrerequisiteService prerequisiteService,
                            Clock clock) {
         this.courseRepository = courseRepository;
         this.lessonRepository = lessonRepository;
@@ -80,6 +84,7 @@ public class LearningService {
         this.progressCalculator = progressCalculator;
         this.certificateIssuer = certificateIssuer;
         this.certificateRepository = certificateRepository;
+        this.prerequisiteService = prerequisiteService;
         this.clock = clock;
     }
 
@@ -91,12 +96,16 @@ public class LearningService {
         Set<UUID> enrolledCourseIds = enrollmentRepository.findCourseIdsByUserId(user.id());
         Map<UUID, ProgressInfo> progress = progressCalculator.forCourses(
                 user.id(), courses.stream().map(Course::getId).toList());
+        Map<UUID, List<CourseRef>> missing = prerequisiteService.missing(
+                user.id(), courses.stream().map(Course::getId).toList());
+        Set<UUID> certifiedCourseIds = certificateRepository.findCertifiedCourseIds(user.id());
 
         List<CourseCardResponse> myCourses = new ArrayList<>();
         List<CourseCardResponse> availableCourses = new ArrayList<>();
         for (Course course : courses) {
             boolean enrolled = enrolledCourseIds.contains(course.getId());
-            CourseCardResponse card = CourseCardResponse.from(course, enrolled, progress.get(course.getId()));
+            CourseCardResponse card = CourseCardResponse.from(course, enrolled, progress.get(course.getId()),
+                    certifiedCourseIds.contains(course.getId()), missing.getOrDefault(course.getId(), List.of()));
             (enrolled ? myCourses : availableCourses).add(card);
         }
 
@@ -112,7 +121,7 @@ public class LearningService {
         }
 
         return new HomeResponse(
-                continueLearning(user.id(), enrolledCourseIds, progress).orElse(null),
+                continueLearning(user.id(), enrolledCourseIds, progress, missing.keySet()).orElse(null),
                 myTrails, myCourses, availableTrails, availableCourses);
     }
 
@@ -142,6 +151,7 @@ public class LearningService {
                                 .toList()))
                 .toList();
 
+        List<CourseRef> missing = prerequisiteService.missing(user.id(), courseId);
         UUID resumeLessonId = ResumeResolver.resolve(ordered, progressByLesson).map(Lesson::getId).orElse(null);
 
         return new StudentCourseResponse(
@@ -154,12 +164,18 @@ public class LearningService {
                 enrolled,
                 ProgressInfo.of(completed, ordered.size()),
                 resumeLessonId,
-                modules);
+                modules,
+                !missing.isEmpty(),
+                missing);
     }
 
     @Transactional
     public StudentCourseResponse enroll(UUID courseId, CurrentUser user) {
         Course course = visibleCourse(courseId, user);
+        List<CourseRef> missing = prerequisiteService.missing(user.id(), courseId);
+        if (!missing.isEmpty()) {
+            throw ApiException.conflict(PrerequisiteService.message(missing));
+        }
         enrollIfNeeded(user.id(), course);
         return course(courseId, user);
     }
@@ -222,9 +238,14 @@ public class LearningService {
         Map<UUID, ProgressInfo> progress = progressCalculator.forCourses(
                 user.id(), courses.stream().map(Course::getId).toList());
 
+        Map<UUID, List<CourseRef>> missing = prerequisiteService.missing(
+                user.id(), courses.stream().map(Course::getId).toList());
+        Set<UUID> certifiedCourseIds = certificateRepository.findCertifiedCourseIds(user.id());
+
         List<CourseCardResponse> cards = courses.stream()
                 .map(course -> CourseCardResponse.from(
-                        course, enrolledCourseIds.contains(course.getId()), progress.get(course.getId())))
+                        course, enrolledCourseIds.contains(course.getId()), progress.get(course.getId()),
+                        certifiedCourseIds.contains(course.getId()), missing.getOrDefault(course.getId(), List.of())))
                 .toList();
 
         TrailEnrollment enrollment = trailEnrollmentRepository.findByUserIdAndTrail_Id(user.id(), trailId).orElse(null);
@@ -242,7 +263,10 @@ public class LearningService {
                 cards);
     }
 
-    /** Matricula na trilha e em todos os cursos publicados dela. */
+    /**
+     * Matricula na trilha e em todos os cursos publicados dela, inclusive os bloqueados por pré-requisito.
+     * Quem já tinha concluído todos os cursos por fora recebe o certificado da trilha na hora.
+     */
     @Transactional
     public StudentTrailResponse enrollTrail(UUID trailId, CurrentUser user) {
         Trail trail = visibleTrail(trailId, user);
@@ -252,6 +276,7 @@ public class LearningService {
         for (Course course : publishedCourses(trail)) {
             enrollIfNeeded(user.id(), course);
         }
+        certificateIssuer.issuePending(user.id());
         return trail(trailId, user);
     }
 
@@ -259,11 +284,13 @@ public class LearningService {
 
     private Optional<ContinueLearningResponse> continueLearning(UUID userId,
                                                                 Set<UUID> enrolledCourseIds,
-                                                                Map<UUID, ProgressInfo> progress) {
+                                                                Map<UUID, ProgressInfo> progress,
+                                                                Set<UUID> lockedCourseIds) {
         for (LessonProgress recent : progressRepository.findTop10ByUserIdOrderByUpdatedAtDesc(userId)) {
             Course course = recent.getLesson().getModule().getCourse();
             ProgressInfo courseProgress = progress.get(course.getId());
             if (!course.isPublished() || !enrolledCourseIds.contains(course.getId())
+                    || lockedCourseIds.contains(course.getId())
                     || courseProgress == null || courseProgress.isComplete()) {
                 continue;
             }
@@ -358,6 +385,10 @@ public class LearningService {
         }
         if (!enrollmentRepository.existsByUserIdAndCourse_Id(user.id(), course.getId())) {
             throw ApiException.forbidden("Matricule-se no curso para acessar as aulas.");
+        }
+        List<CourseRef> missing = prerequisiteService.missing(user.id(), course.getId());
+        if (!missing.isEmpty()) {
+            throw ApiException.forbidden(PrerequisiteService.message(missing));
         }
         return lesson;
     }

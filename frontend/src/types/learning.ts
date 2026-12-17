@@ -7,6 +7,11 @@ export interface ProgressInfo {
   percent: number;
 }
 
+export interface CourseRef {
+  id: string;
+  title: string;
+}
+
 export interface CourseCard {
   id: string;
   title: string;
@@ -16,6 +21,11 @@ export interface CourseCard {
   instructorName: string;
   enrolled: boolean;
   progress: ProgressInfo;
+  /** 100% das aulas ou certificado emitido. */
+  completed: boolean;
+  /** Faltam pré-requisitos. */
+  locked: boolean;
+  missingPrerequisites: CourseRef[];
 }
 
 /** Trilha obrigatória do aluno. */
@@ -79,6 +89,9 @@ export interface StudentCourse {
   progress: ProgressInfo;
   resumeLessonId: string | null;
   modules: OutlineModule[];
+  /** Faltam pré-requisitos: matrícula e aulas bloqueadas. */
+  locked: boolean;
+  missingPrerequisites: CourseRef[];
 }
 
 export interface LessonPlayer {

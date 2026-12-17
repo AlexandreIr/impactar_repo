@@ -90,6 +90,27 @@ public class TrailAssignmentStore {
                 on conflict (user_id, course_id) do nothing
             """;
 
+    /** Alunos matriculados na trilha, sem certificado dela, que já concluíram todos os cursos publicados. */
+    private static final String CONCLUDED_SQL = """
+            select u.id
+              from users u
+             where u.id in (:userIds)
+               and not exists (select 1 from certificates c where c.user_id = u.id and c.trail_id = :trailId)
+               and not exists (
+                    select 1
+                      from trail_courses tc
+                      join courses c on c.id = tc.course_id and c.is_published
+                     where tc.trail_id = :trailId
+                       and not exists (select 1 from certificates cc
+                                        where cc.user_id = u.id and cc.course_id = c.id)
+                       and (select count(*) = 0 or count(*) > count(lp.completed_at)
+                              from modules m
+                              join lessons l on l.module_id = m.id
+                              left join lesson_progress lp on lp.lesson_id = l.id and lp.user_id = u.id
+                             where m.course_id = c.id)
+                   )
+            """;
+
     private static final String UNASSIGN_SQL = """
             update trail_enrollments
                set mandatory = false, due_date = null, assigned_by = null, assigned_at = null
@@ -179,6 +200,13 @@ public class TrailAssignmentStore {
                 .addValue("assignedAt", OffsetDateTime.ofInstant(assignedAt, ZoneOffset.UTC));
         jdbc.update(mandatory ? ASSIGN_MANDATORY_SQL : ASSIGN_OPTIONAL_SQL, params);
         jdbc.update(ENROLL_COURSES_SQL, params);
+    }
+
+    /** Quem, entre os informados, já concluiu a trilha por fora e ainda não tem o certificado dela. */
+    public List<UUID> concludedWithoutCertificate(UUID trailId, Collection<UUID> userIds) {
+        return jdbc.query(CONCLUDED_SQL,
+                new MapSqlParameterSource("trailId", trailId).addValue("userIds", userIds),
+                (rs, row) -> rs.getObject("id", UUID.class));
     }
 
     /** false = o aluno não tem esta trilha atribuída. */

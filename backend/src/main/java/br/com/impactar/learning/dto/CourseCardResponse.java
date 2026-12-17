@@ -1,10 +1,16 @@
 package br.com.impactar.learning.dto;
 
+import java.util.List;
 import java.util.UUID;
 
 import br.com.impactar.course.Course;
 import br.com.impactar.learning.ProgressInfo;
+import br.com.impactar.prerequisite.dto.CourseRef;
 
+/**
+ * completed = 100% das aulas ou certificado emitido, por qualquer caminho (avulso ou outra trilha).
+ * locked = faltam pré-requisitos (missingPrerequisites).
+ */
 public record CourseCardResponse(
         UUID id,
         String title,
@@ -13,10 +19,15 @@ public record CourseCardResponse(
         Integer workloadHours,
         String instructorName,
         boolean enrolled,
-        ProgressInfo progress
+        ProgressInfo progress,
+        boolean completed,
+        boolean locked,
+        List<CourseRef> missingPrerequisites
 ) {
 
-    public static CourseCardResponse from(Course course, boolean enrolled, ProgressInfo progress) {
+    public static CourseCardResponse from(Course course, boolean enrolled, ProgressInfo progress,
+                                          boolean certified, List<CourseRef> missing) {
+        ProgressInfo current = progress == null ? ProgressInfo.EMPTY : progress;
         return new CourseCardResponse(
                 course.getId(),
                 course.getTitle(),
@@ -25,6 +36,9 @@ public record CourseCardResponse(
                 course.getWorkloadHours(),
                 course.getInstructor().getName(),
                 enrolled,
-                progress == null ? ProgressInfo.EMPTY : progress);
+                current,
+                certified || current.isComplete(),
+                !missing.isEmpty(),
+                missing);
     }
 }

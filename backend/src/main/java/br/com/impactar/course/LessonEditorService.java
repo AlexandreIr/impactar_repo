@@ -1,5 +1,6 @@
 package br.com.impactar.course;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 
@@ -8,6 +9,9 @@ import br.com.impactar.course.dto.LessonRequest;
 import br.com.impactar.course.dto.LessonResponse;
 import br.com.impactar.course.dto.MaterialRequest;
 import br.com.impactar.course.dto.MaterialResponse;
+import br.com.impactar.notice.NoticeKind;
+import br.com.impactar.notice.NoticeService;
+import br.com.impactar.prerequisite.PrerequisiteStore;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.shared.Ordering;
 import br.com.impactar.shared.Text;
@@ -22,13 +26,22 @@ public class LessonEditorService {
     private final LessonRepository lessonRepository;
     private final LessonMaterialRepository materialRepository;
     private final CourseAccessGuard guard;
+    private final PrerequisiteStore prerequisiteStore;
+    private final NoticeService noticeService;
+    private final Clock clock;
 
     public LessonEditorService(LessonRepository lessonRepository,
                                LessonMaterialRepository materialRepository,
-                               CourseAccessGuard guard) {
+                               CourseAccessGuard guard,
+                               PrerequisiteStore prerequisiteStore,
+                               NoticeService noticeService,
+                               Clock clock) {
         this.lessonRepository = lessonRepository;
         this.materialRepository = materialRepository;
         this.guard = guard;
+        this.prerequisiteStore = prerequisiteStore;
+        this.noticeService = noticeService;
+        this.clock = clock;
     }
 
     // ------------------------------------------------------------------ aulas
@@ -37,13 +50,28 @@ public class LessonEditorService {
     public LessonResponse addLesson(UUID moduleId, LessonRequest request, CurrentUser user) {
         CourseModule module = guard.module(moduleId, user);
         int nextIndex = lessonRepository.findMaxOrderIndex(moduleId) + 1;
-        Lesson lesson = lessonRepository.save(new Lesson(
+        Lesson lesson = lessonRepository.saveAndFlush(new Lesson(
                 module,
                 request.title().trim(),
                 Text.trimToNull(request.description()),
                 normalizeVideoUrl(request.videoUrl()),
                 nextIndex));
+        completeForConcludedStudents(module.getCourse(), lesson);
         return LessonResponse.from(lesson);
+    }
+
+    /**
+     * D14: quem já tinha concluído o curso recebe a aula como concluída e um aviso.
+     * Curso despublicado: sem aviso, porque o link ainda não abriria para o aluno.
+     */
+    private void completeForConcludedStudents(Course course, Lesson lesson) {
+        List<UUID> students = prerequisiteStore.completeNewLesson(course.getId(), lesson.getId(), clock.instant());
+        if (!students.isEmpty() && course.isPublished()) {
+            noticeService.notifyAll(students, NoticeKind.LESSON_ADDED,
+                    "Nova aula em " + course.getTitle() + ": " + lesson.getTitle(),
+                    "O curso continua concluído para você.",
+                    "/cursos/" + course.getId() + "/aulas/" + lesson.getId());
+        }
     }
 
     @Transactional

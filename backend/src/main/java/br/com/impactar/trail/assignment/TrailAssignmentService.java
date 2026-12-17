@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import br.com.impactar.auth.CurrentUser;
+import br.com.impactar.certificate.CertificateIssuer;
 import br.com.impactar.notice.NoticeKind;
 import br.com.impactar.notice.NoticeService;
 import br.com.impactar.shared.ApiException;
@@ -45,15 +46,18 @@ public class TrailAssignmentService {
     private final TrailRepository trailRepository;
     private final TrailAssignmentStore store;
     private final NoticeService noticeService;
+    private final CertificateIssuer certificateIssuer;
     private final Clock clock;
 
     public TrailAssignmentService(TrailRepository trailRepository,
                                   TrailAssignmentStore store,
                                   NoticeService noticeService,
+                                  CertificateIssuer certificateIssuer,
                                   Clock clock) {
         this.trailRepository = trailRepository;
         this.store = store;
         this.noticeService = noticeService;
+        this.certificateIssuer = certificateIssuer;
         this.clock = clock;
     }
 
@@ -79,6 +83,8 @@ public class TrailAssignmentService {
             store.assign(trailId, plan.affected(), request.mandatory(), request.dueDate(), admin.id(), clock.instant());
             noticeService.notifyAll(plan.affected(), NoticeKind.TRAIL_ASSIGNED,
                     "Você recebeu a trilha " + trail.getTitle(), noticeBody(request), "/trilhas/" + trailId);
+            // Concluiu todos os cursos antes de receber a trilha: o certificado sai agora
+            store.concludedWithoutCertificate(trailId, plan.affected()).forEach(certificateIssuer::issuePending);
         }
         AssignmentResult result = plan.result();
         log.info("Trilha {} atribuída: {} nova(s), {} promovida(s), {} já obrigatória(s), {} ignorada(s)", trailId,
