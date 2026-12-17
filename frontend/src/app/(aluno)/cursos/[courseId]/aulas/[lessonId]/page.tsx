@@ -99,7 +99,7 @@ export default function LessonPlayerPage() {
     return (
       <>
         <AppHeader title="Cursos" />
-        <main className="mx-auto max-w-7xl px-4 py-8 text-muted-foreground">Carregando aula...</main>
+        <main data-page="wide" className="mx-auto max-w-7xl px-4 py-8 text-muted-foreground">Carregando aula...</main>
       </>
     );
   }
@@ -107,7 +107,7 @@ export default function LessonPlayerPage() {
   return (
     <>
       <AppHeader title="Cursos" />
-      <main className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-5 px-4 py-4 md:grid-cols-[minmax(0,1fr)_260px] md:grid-rows-[auto_1fr] md:py-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <main data-page="wide" className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-5 px-4 py-4 md:grid-cols-[minmax(0,1fr)_260px] md:grid-rows-[auto_1fr] md:py-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-5">
           <BackLink href={`/cursos/${current.courseId}`}>{current.courseTitle}</BackLink>
 
@@ -115,7 +115,7 @@ export default function LessonPlayerPage() {
             <YouTubePlayer
               key={current.id}
               videoId={current.videoId}
-              startSeconds={current.completed ? 0 : current.lastPositionSeconds}
+              startSeconds={current.lastPositionSeconds}
               onProgress={(seconds) => learningService.savePosition(current.id, seconds).catch(() => undefined)}
               onEnded={() => {
                 if (!completed) markCompleted(true);

@@ -34,9 +34,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body className={`${dmSans.variable} ${outfit.variable} antialiased`}>
+      <body className={`${dmSans.variable} ${outfit.variable} antialiased group/body flex min-h-dvh flex-col`}>
         <SessionGuard />
-        {children}
+        {/* Ocupa o espaço que sobra: em página curta, o rodapé fica no fim da tela */}
+        <div className="flex grow flex-col [&>main]:w-full">{children}</div>
         <SiteFooter />
         <Toaster richColors position="top-right" />
       </body>

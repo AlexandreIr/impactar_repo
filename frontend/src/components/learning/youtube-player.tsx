@@ -7,6 +7,8 @@ import { useEffect, useRef } from "react";
 // ---------------------------------------------------------------------------
 interface YTPlayer {
   getCurrentTime?: () => number;
+  getDuration?: () => number;
+  cueVideoById?: (options: { videoId: string; startSeconds?: number }) => void;
   destroy: () => void;
 }
 
@@ -17,7 +19,7 @@ interface YTNamespace {
       videoId: string;
       host?: string;
       playerVars?: Record<string, number | string>;
-      events?: { onStateChange?: (event: { data: number }) => void };
+      events?: { onReady?: () => void; onStateChange?: (event: { data: number }) => void };
     },
   ) => YTPlayer;
   PlayerState: { ENDED: number; PLAYING: number; PAUSED: number };
@@ -52,18 +54,20 @@ function loadYouTubeApi(): Promise<YTNamespace> {
 }
 
 const REPORT_INTERVAL_MS = 15_000;
+/** Parou a menos disto do fim: conta como assistido e a próxima abertura começa do início. */
+const END_MARGIN_SECONDS = 5;
 
 interface YouTubePlayerProps {
   videoId: string;
   /** Segundo em que o vídeo começa (retomada). */
   startSeconds: number;
-  /** Posição atual: a cada 15 s tocando, ao pausar, ao terminar e ao sair da aula. */
+  /** Posição atual: a cada 15 s tocando, ao pausar, ao sair da aula ou da aba. No fim do vídeo, 0. */
   onProgress: (seconds: number) => void;
   onEnded?: () => void;
 }
 
 /**
- * Player do YouTube com retomada e registro de posição.
+ * Player do YouTube com retomada e registro de posição. Vídeo assistido até o fim recomeça do início.
  * Use key={lessonId} para recriar o player ao trocar de aula.
  */
 export function YouTubePlayer({ videoId, startSeconds, onProgress, onEnded }: YouTubePlayerProps) {
@@ -84,14 +88,23 @@ export function YouTubePlayer({ videoId, startSeconds, onProgress, onEnded }: Yo
     let interval: number | undefined;
     let cancelled = false;
     let lastReported = -1;
+    let ended = false;
 
-    const report = () => {
-      const seconds = Math.floor(player?.getCurrentTime?.() ?? 0);
-      if (seconds > 0 && seconds !== lastReported) {
-        lastReported = seconds;
-        onProgressRef.current(seconds);
-      }
+    const save = (seconds: number) => {
+      if (seconds === lastReported) return;
+      lastReported = seconds;
+      onProgressRef.current(seconds);
     };
+    const report = () => {
+      if (ended) return; // já gravou o recomeço
+      const seconds = Math.floor(player?.getCurrentTime?.() ?? 0);
+      if (seconds > 0) save(seconds);
+    };
+    // Trocar de aba, bloquear o celular ou fechar a página
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") report();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     loadYouTubeApi().then((YT) => {
       if (cancelled) return;
@@ -103,13 +116,24 @@ export function YouTubePlayer({ videoId, startSeconds, onProgress, onEnded }: Yo
         host: "https://www.youtube-nocookie.com",
         playerVars: { start: Math.max(0, Math.floor(startSeconds)), rel: 0, modestbranding: 1, playsinline: 1 },
         events: {
+          onReady: () => {
+            const duration = player?.getDuration?.() ?? 0;
+            if (startSeconds > 0 && duration > 0 && startSeconds >= duration - END_MARGIN_SECONDS) {
+              player?.cueVideoById?.({ videoId, startSeconds: 0 });
+              save(0);
+            }
+          },
           onStateChange: (event) => {
             window.clearInterval(interval);
             if (event.data === YT.PlayerState.PLAYING) {
+              ended = false;
               interval = window.setInterval(report, REPORT_INTERVAL_MS);
+            } else if (event.data === YT.PlayerState.ENDED) {
+              ended = true;
+              save(0);
+              onEndedRef.current?.();
             } else {
               report();
-              if (event.data === YT.PlayerState.ENDED) onEndedRef.current?.();
             }
           },
         },
@@ -119,6 +143,7 @@ export function YouTubePlayer({ videoId, startSeconds, onProgress, onEnded }: Yo
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       report();
       player?.destroy();
       container.innerHTML = "";

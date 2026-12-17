@@ -13,15 +13,23 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * Progresso do aluno em uma aula.
  * Linha criada no primeiro acesso; completed_at preenchido ao concluir;
  * updated_at indica a última atividade (base do "continuar de onde parou").
+ *
+ * DynamicUpdate: no fim do vídeo, o player salva a posição e conclui a aula ao mesmo tempo. Gravando só as
+ * colunas alteradas, uma requisição não desfaz a outra.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "lesson_progress")
 public class LessonProgress {
+
+    /** updated_at das aulas que entraram como concluídas sem o aluno abrir (aula nova em curso concluído, D14). */
+    public static final Instant NEVER_SEEN = Instant.EPOCH;
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -73,6 +81,11 @@ public class LessonProgress {
 
     public boolean isCompleted() {
         return completedAt != null;
+    }
+
+    /** O aluno já abriu a aula. */
+    public boolean wasSeen() {
+        return updatedAt.isAfter(NEVER_SEEN);
     }
 
     public UUID getId() {

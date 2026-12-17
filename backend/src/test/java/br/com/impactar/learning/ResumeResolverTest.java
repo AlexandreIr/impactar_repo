@@ -1,6 +1,8 @@
 package br.com.impactar.learning;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -45,32 +47,95 @@ class ResumeResolverTest {
 
     @Test
     void newStudentStartsAtFirstLesson() {
-        assertEquals(first, ResumeResolver.resolve(lessons, progress).orElseThrow());
+        ResumePoint resume = resolve();
+
+        assertEquals(first.getId(), resume.lessonId());
+        assertFalse(resume.started());
+        assertEquals(0, resume.positionSeconds());
+        assertNull(resume.nextLessonId());
     }
 
     @Test
-    void resumesLastAccessedLessonWhenNotCompleted() {
-        record(first, true, Instant.parse("2026-11-20T10:00:00Z"));
-        record(third, false, Instant.parse("2026-11-21T10:00:00Z"));
+    void resumesLastSeenLessonAtTheSavedPosition() {
+        record(first, true, 300, Instant.parse("2026-11-20T10:00:00Z"));
+        record(third, false, 120, Instant.parse("2026-11-21T10:00:00Z"));
 
-        assertEquals(third, ResumeResolver.resolve(lessons, progress).orElseThrow());
+        ResumePoint resume = resolve();
+
+        assertEquals(third.getId(), resume.lessonId());
+        assertTrue(resume.started());
+        assertFalse(resume.lessonCompleted());
+        assertEquals(120, resume.positionSeconds());
+        assertNull(resume.nextLessonId());
     }
 
     @Test
-    void goesToFirstIncompleteLessonWhenLastAccessedIsCompleted() {
-        record(first, true, Instant.parse("2026-11-20T10:00:00Z"));
-        record(second, true, Instant.parse("2026-11-21T10:00:00Z"));
+    void completedLastLessonIsKeptAndNextPendingIsOffered() {
+        record(first, true, 0, Instant.parse("2026-11-20T10:00:00Z"));
+        record(second, true, 90, Instant.parse("2026-11-21T10:00:00Z"));
 
-        assertEquals(third, ResumeResolver.resolve(lessons, progress).orElseThrow());
+        ResumePoint resume = resolve();
+
+        assertEquals(second.getId(), resume.lessonId());
+        assertTrue(resume.lessonCompleted());
+        assertEquals(90, resume.positionSeconds());
+        assertEquals(third.getId(), resume.nextLessonId());
+        assertEquals("Aula 3", resume.nextLessonTitle());
     }
 
     @Test
-    void completedCourseReturnsFirstLessonForReview() {
-        record(first, true, Instant.parse("2026-11-20T10:00:00Z"));
-        record(second, true, Instant.parse("2026-11-20T11:00:00Z"));
-        record(third, true, Instant.parse("2026-11-20T12:00:00Z"));
+    void reviewingAnOldLessonResumesItAndNotTheFirstPending() {
+        record(first, true, 45, Instant.parse("2026-11-22T10:00:00Z"));
+        record(second, true, 0, Instant.parse("2026-11-21T10:00:00Z"));
 
-        assertEquals(first, ResumeResolver.resolve(lessons, progress).orElseThrow());
+        ResumePoint resume = resolve();
+
+        assertEquals(first.getId(), resume.lessonId());
+        assertEquals(third.getId(), resume.nextLessonId());
+    }
+
+    @Test
+    void nextPendingMayBeALessonLeftBehind() {
+        record(second, true, 0, Instant.parse("2026-11-20T10:00:00Z"));
+        record(third, true, 0, Instant.parse("2026-11-21T10:00:00Z"));
+
+        assertEquals(first.getId(), resolve().nextLessonId());
+    }
+
+    @Test
+    void completedCourseResumesTheLastReviewedLesson() {
+        record(first, true, 0, Instant.parse("2026-11-20T10:00:00Z"));
+        record(second, true, 200, Instant.parse("2026-11-23T11:00:00Z"));
+        record(third, true, 0, Instant.parse("2026-11-20T12:00:00Z"));
+
+        ResumePoint resume = resolve();
+
+        assertEquals(second.getId(), resume.lessonId());
+        assertEquals(200, resume.positionSeconds());
+        assertNull(resume.nextLessonId());
+    }
+
+    @Test
+    void newLessonNeverOpenedIsNotTheLastSeen() {
+        record(first, true, 0, Instant.parse("2026-11-20T10:00:00Z"));
+        record(second, true, 0, Instant.parse("2026-11-20T11:00:00Z"));
+        record(third, true, 0, LessonProgress.NEVER_SEEN);
+
+        assertEquals(second.getId(), resolve().lessonId());
+    }
+
+    @Test
+    void onlyNeverOpenedLessonsStartsAtTheFirst() {
+        record(third, true, 0, LessonProgress.NEVER_SEEN);
+
+        ResumePoint resume = resolve();
+
+        assertEquals(first.getId(), resume.lessonId());
+        assertFalse(resume.started());
+    }
+
+    private ResumePoint resolve() {
+        return ResumeResolver.resolve(lessons, progress).orElseThrow();
     }
 
     private Lesson lesson(CourseModule module, String title, int orderIndex) {
@@ -79,8 +144,9 @@ class ResumeResolverTest {
         return lesson;
     }
 
-    private void record(Lesson lesson, boolean completed, Instant updatedAt) {
+    private void record(Lesson lesson, boolean completed, int positionSeconds, Instant updatedAt) {
         LessonProgress entry = new LessonProgress(userId, lesson);
+        entry.updatePosition(positionSeconds);
         if (completed) {
             entry.complete();
         }

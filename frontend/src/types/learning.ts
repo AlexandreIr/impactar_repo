@@ -48,12 +48,25 @@ export interface TrailCard {
   assignment: TrailAssignmentInfo | null;
 }
 
+/** Onde retomar um curso: última aula vista, concluída ou não. */
+export interface ResumePoint {
+  lessonId: string;
+  lessonTitle: string;
+  /** false = nenhuma aula aberta ainda (a aula é a primeira do curso). */
+  started: boolean;
+  lessonCompleted: boolean;
+  /** Segundo em que o vídeo parou; 0 = do início. */
+  positionSeconds: number;
+  /** Próxima pendente, só quando a última aula vista já foi concluída. */
+  nextLessonId: string | null;
+  nextLessonTitle: string | null;
+}
+
 export interface ContinueLearning {
   courseId: string;
   courseTitle: string;
   thumbnailUrl: string | null;
-  lessonId: string;
-  lessonTitle: string;
+  resume: ResumePoint;
   progress: ProgressInfo;
 }
 
@@ -87,7 +100,8 @@ export interface StudentCourse {
   instructorName: string;
   enrolled: boolean;
   progress: ProgressInfo;
-  resumeLessonId: string | null;
+  /** null = curso sem aulas. */
+  resume: ResumePoint | null;
   modules: OutlineModule[];
   /** Faltam pré-requisitos: matrícula e aulas bloqueadas. */
   locked: boolean;

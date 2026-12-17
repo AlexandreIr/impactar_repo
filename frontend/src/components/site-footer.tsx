@@ -2,13 +2,15 @@ import Link from "next/link";
 
 import { TERMS_PATH } from "@/lib/auth";
 
-/** Rodapé global. /termos exige login (o proxy leva ao login e volta para cá). */
 export function SiteFooter() {
   return (
-    <footer className="border-t bg-card">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted-foreground">
+    <footer className="border-t bg-card text-muted-foreground group-has-data-[page=ochre]/body:border-white/15 group-has-data-[page=ochre]/body:bg-ochre group-has-data-[page=ochre]/body:text-white/90">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-x-4 px-4 py-3 text-xs group-has-data-[page=narrow]/body:max-w-3xl group-has-data-[page=wide]/body:max-w-7xl sm:flex-row">
         <span>Impactar · Formação docente</span>
-        <Link href={TERMS_PATH} className="hover:text-foreground hover:underline">
+        <Link
+          href={TERMS_PATH}
+          className="flex min-h-10 items-center hover:text-foreground hover:underline group-has-data-[page=ochre]/body:hover:text-white md:min-h-0"
+        >
           Termo de uso e privacidade
         </Link>
       </div>

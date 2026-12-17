@@ -1,11 +1,12 @@
 package br.com.impactar.learning;
 
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import br.com.impactar.course.Course;
 import br.com.impactar.course.Lesson;
@@ -24,34 +25,42 @@ public final class ResumeResolver {
     }
 
     /**
-     * 1. Última aula acessada, se ainda não foi concluída.
-     * 2. Senão, a primeira aula não concluída na ordem do curso.
-     * 3. Curso concluído: a primeira aula (revisão).
+     * 1. Última aula vista, no ponto em que o vídeo parou, concluída ou não (primeira vez ou revisão).
+     *    Se ela já foi concluída, vem junto a próxima aula pendente.
+     * 2. Sem nenhuma aula vista: a primeira aula do curso.
      */
-    public static Optional<Lesson> resolve(List<Lesson> orderedLessons, Map<UUID, LessonProgress> progressByLesson) {
+    public static Optional<ResumePoint> resolve(List<Lesson> orderedLessons, Map<UUID, LessonProgress> progressByLesson) {
         if (orderedLessons.isEmpty()) {
             return Optional.empty();
         }
 
-        Optional<LessonProgress> latest = latest(progressByLesson.values());
-        if (latest.isPresent() && !latest.get().isCompleted()) {
-            UUID lessonId = latest.get().getLesson().getId();
-            Optional<Lesson> lastAccessed = orderedLessons.stream().filter(l -> l.getId().equals(lessonId)).findFirst();
-            if (lastAccessed.isPresent()) {
-                return lastAccessed;
-            }
+        Optional<Integer> lastSeen = IntStream.range(0, orderedLessons.size()).boxed()
+                .filter(index -> {
+                    LessonProgress progress = progressByLesson.get(orderedLessons.get(index).getId());
+                    return progress != null && progress.wasSeen();
+                })
+                .max(Comparator.comparing(index ->
+                        progressByLesson.get(orderedLessons.get(index).getId()).getUpdatedAt()));
+        if (lastSeen.isEmpty()) {
+            return Optional.of(ResumePoint.notStarted(orderedLessons.getFirst()));
         }
 
-        return orderedLessons.stream()
+        Lesson lesson = orderedLessons.get(lastSeen.get());
+        LessonProgress progress = progressByLesson.get(lesson.getId());
+        Lesson next = progress.isCompleted() ? nextPending(orderedLessons, lastSeen.get(), progressByLesson) : null;
+        return Optional.of(ResumePoint.lastSeen(lesson, progress, next));
+    }
+
+    /** Primeira pendente depois da aula; se não houver, a primeira pendente que ficou para trás. */
+    private static Lesson nextPending(List<Lesson> orderedLessons, int index, Map<UUID, LessonProgress> progressByLesson) {
+        return Stream.concat(
+                        orderedLessons.subList(index + 1, orderedLessons.size()).stream(),
+                        orderedLessons.subList(0, index).stream())
                 .filter(lesson -> {
                     LessonProgress progress = progressByLesson.get(lesson.getId());
                     return progress == null || !progress.isCompleted();
                 })
                 .findFirst()
-                .or(() -> Optional.of(orderedLessons.getFirst()));
-    }
-
-    private static Optional<LessonProgress> latest(Collection<LessonProgress> progress) {
-        return progress.stream().max(Comparator.comparing(LessonProgress::getUpdatedAt));
+                .orElse(null);
     }
 }

@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { PlayCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
@@ -11,15 +9,16 @@ import { BackLink } from "@/components/back-link";
 import { LessonOutline } from "@/components/learning/lesson-outline";
 import { LinkifiedText } from "@/components/learning/linkified-text";
 import { MissingPrerequisites } from "@/components/learning/missing-prerequisites";
+import { ResumeActions, ResumeSummary } from "@/components/learning/resume-actions";
 import { Thumbnail } from "@/components/learning/thumbnail";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getErrorMessage } from "@/lib/api";
 import { learningService } from "@/services/learning-service";
 import type { StudentCourse } from "@/types/learning";
 
 function lessonPath(course: StudentCourse) {
-  return course.resumeLessonId ? `/cursos/${course.id}/aulas/${course.resumeLessonId}` : null;
+  return course.resume ? `/cursos/${course.id}/aulas/${course.resume.lessonId}` : null;
 }
 
 export default function StudentCoursePage() {
@@ -63,8 +62,6 @@ export default function StudentCoursePage() {
   }
 
   const path = lessonPath(course);
-  const ctaLabel =
-    course.progress.percent === 100 ? "Revisar curso" : course.progress.completedLessons > 0 ? "Continuar" : "Começar";
 
   return (
     <>
@@ -91,13 +88,16 @@ export default function StudentCoursePage() {
 
             {course.locked ? (
               <Button size="lg" disabled>
-                {course.enrolled ? ctaLabel : "Matricular-se"}
+                {course.enrolled ? "Curso bloqueado" : "Matricular-se"}
               </Button>
             ) : course.enrolled ? (
-              path && (
-                <Link href={path} className={buttonVariants({ size: "lg" })}>
-                  <PlayCircle className="size-4" /> {ctaLabel}
-                </Link>
+              course.resume && (
+                <div className="space-y-2">
+                  <ResumeActions courseId={course.id} resume={course.resume} />
+                  {course.resume.started && (
+                    <ResumeSummary resume={course.resume} className="text-muted-foreground" />
+                  )}
+                </div>
               )
             ) : (
               <Button size="lg" onClick={handleEnroll} disabled={enrolling || !path}>

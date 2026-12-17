@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 /** Texto renderizado no servidor; o aceite (quando pendente) é o único trecho client-side. */
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-muted/40 px-4 py-10">
+    <main className="grow bg-muted/40 px-4 py-10">
       <Card className="mx-auto w-full max-w-2xl">
         <CardHeader>
           <CardTitle className="text-2xl">Termo de uso e privacidade</CardTitle>

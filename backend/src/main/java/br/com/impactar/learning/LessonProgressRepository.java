@@ -15,7 +15,7 @@ public interface LessonProgressRepository extends JpaRepository<LessonProgress, 
 
     Optional<LessonProgress> findByUserIdAndLesson_Id(UUID userId, UUID lessonId);
 
-    /** Atividade mais recente do aluno (card "Continuar de onde parou"). */
+    /** Aulas vistas mais recentemente (card "Continuar de onde parou"). */
     List<LessonProgress> findTop10ByUserIdOrderByUpdatedAtDesc(UUID userId);
 
     @Query("""

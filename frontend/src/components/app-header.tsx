@@ -16,10 +16,6 @@ import { cn } from "@/lib/utils";
 import { authService } from "@/services/auth-service";
 import type { Me } from "@/types/auth";
 
-/**
- * Cabeçalho da área logada. A partir de md: navegação, perfil e "Sair" na barra.
- * No celular: logo, sino e botão de menu; o resto vai para o painel lateral.
- */
 export function AppHeader({ title }: { title: string }) {
   const pathname = usePathname();
   const [me, setMe] = useState<Me | null>(null);
@@ -32,7 +28,7 @@ export function AppHeader({ title }: { title: string }) {
 
   return (
     <header className="border-b bg-card">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-x-6 gap-y-2 px-4 py-2 md:flex-wrap md:py-3">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-x-6 gap-y-2 px-4 py-2 group-has-data-[page=wide]/body:max-w-7xl md:flex-wrap md:py-3">
         <div className="flex items-center gap-x-6 gap-y-2 md:flex-wrap">
           <div className="flex items-center gap-4">
             <Link href={me ? homeFor(me.role) : "/"} aria-label="Início" className="flex min-h-10 items-center">

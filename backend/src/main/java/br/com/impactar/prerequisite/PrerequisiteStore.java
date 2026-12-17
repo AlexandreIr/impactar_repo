@@ -12,6 +12,7 @@ import java.util.UUID;
 
 import javax.sql.DataSource;
 
+import br.com.impactar.learning.LessonProgress;
 import br.com.impactar.prerequisite.dto.CourseRef;
 import br.com.impactar.prerequisite.dto.PrerequisiteResponse;
 
@@ -80,14 +81,13 @@ public class PrerequisiteStore {
 
     /**
      * Aula nova em curso já concluído (D14): entra como concluída para quem tinha 100% das outras aulas
-     * ou o certificado. updated_at repete a última atividade do aluno no curso, para a aula nova
-     * não ocupar o "Continuar de onde parou".
+     * ou o certificado. updated_at = nunca vista, para não virar a "última aula" do aluno na retomada.
      */
     private static final String COMPLETE_NEW_LESSON_SQL = """
             insert into lesson_progress (user_id, lesson_id, completed_at, updated_at)
-            select concluded.user_id, :lessonId, :now, max(concluded.last_activity)
+            select concluded.user_id, :lessonId, :now, :neverSeen
               from (
-                    select lp.user_id, max(lp.updated_at) as last_activity
+                    select lp.user_id
                       from lesson_progress lp
                       join lessons l on l.id = lp.lesson_id
                       join modules m on m.id = l.module_id
@@ -99,12 +99,11 @@ public class PrerequisiteStore {
                                          from lessons l2
                                          join modules m2 on m2.id = l2.module_id
                                         where m2.course_id = :courseId and l2.id <> :lessonId)
-                     union all
-                    select c.user_id, c.issued_at
+                     union
+                    select c.user_id
                       from certificates c
                      where c.course_id = :courseId
                    ) concluded
-             group by concluded.user_id
                 on conflict (user_id, lesson_id) do nothing
             returning user_id
             """;
@@ -166,7 +165,8 @@ public class PrerequisiteStore {
         return jdbc.query(COMPLETE_NEW_LESSON_SQL,
                 new MapSqlParameterSource("courseId", courseId)
                         .addValue("lessonId", lessonId)
-                        .addValue("now", OffsetDateTime.ofInstant(now, ZoneOffset.UTC)),
+                        .addValue("now", OffsetDateTime.ofInstant(now, ZoneOffset.UTC))
+                        .addValue("neverSeen", OffsetDateTime.ofInstant(LessonProgress.NEVER_SEEN, ZoneOffset.UTC)),
                 (rs, row) -> rs.getObject("user_id", UUID.class));
     }
 }

@@ -1,19 +1,16 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
-import { PlayCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
 import { CourseCard } from "@/components/learning/course-card";
 import { ProgressBar } from "@/components/learning/progress-bar";
+import { ResumeActions, ResumeSummary } from "@/components/learning/resume-actions";
 import { Thumbnail } from "@/components/learning/thumbnail";
 import { TrailCard } from "@/components/learning/trail-card";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getErrorMessage } from "@/lib/api";
-import { cn } from "@/lib/utils";
 import { learningService } from "@/services/learning-service";
 import type { LearningHome, TrailCard as TrailCardData } from "@/types/learning";
 import type { AssignmentStatus } from "@/types/trail";
@@ -48,7 +45,7 @@ export default function StudentHomePage() {
       .catch((error) => toast.error(getErrorMessage(error)));
   }, []);
 
-  const resume = home?.continueLearning;
+  const recent = home?.continueLearning;
   const mandatoryTrails = (home?.myTrails ?? []).filter((trail) => trail.assignment).sort(byUrgency);
   const otherTrails = (home?.myTrails ?? []).filter((trail) => !trail.assignment);
   const isEmpty =
@@ -72,26 +69,21 @@ export default function StudentHomePage() {
           </Section>
         )}
 
-        {resume && (
+        {recent && (
           <Card className="overflow-hidden border-0 bg-primary py-0 text-primary-foreground ring-0">
             <CardContent className="flex flex-col gap-4 p-0 sm:flex-row">
-              <Thumbnail src={resume.thumbnailUrl} className="sm:w-72" />
-              <div className="flex flex-1 flex-col justify-center gap-3 p-5 sm:pl-0">
+              <Thumbnail src={recent.thumbnailUrl} className="sm:w-72" />
+              <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 p-5 sm:pl-0">
                 <p className="text-xs font-semibold uppercase tracking-wide text-progress">Continue de onde parou</p>
                 <div>
-                  <h2 className="text-xl font-semibold">{resume.courseTitle}</h2>
-                  <p className="text-sm text-primary-foreground/80">Próxima aula: {resume.lessonTitle}</p>
+                  <h2 className="text-xl font-semibold wrap-anywhere">{recent.courseTitle}</h2>
+                  <ResumeSummary resume={recent.resume} className="text-primary-foreground/80" />
                 </div>
                 <div className="max-w-sm space-y-1">
-                  <ProgressBar percent={resume.progress.percent} className="bg-white/20" />
-                  <p className="text-xs text-primary-foreground/80">{resume.progress.percent}% concluído</p>
+                  <ProgressBar percent={recent.progress.percent} className="bg-white/20" />
+                  <p className="text-xs text-primary-foreground/80">{recent.progress.percent}% concluído</p>
                 </div>
-                <Link
-                  href={`/cursos/${resume.courseId}/aulas/${resume.lessonId}`}
-                  className={cn(buttonVariants({ variant: "action" }), "w-fit")}
-                >
-                  <PlayCircle className="size-4" /> Continuar
-                </Link>
+                <ResumeActions courseId={recent.courseId} resume={recent.resume} tone="onDark" />
               </div>
             </CardContent>
           </Card>

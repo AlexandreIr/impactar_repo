@@ -152,7 +152,7 @@ public class LearningService {
                 .toList();
 
         List<CourseRef> missing = prerequisiteService.missing(user.id(), courseId);
-        UUID resumeLessonId = ResumeResolver.resolve(ordered, progressByLesson).map(Lesson::getId).orElse(null);
+        ResumePoint resume = ResumeResolver.resolve(ordered, progressByLesson).orElse(null);
 
         return new StudentCourseResponse(
                 course.getId(),
@@ -163,7 +163,7 @@ public class LearningService {
                 course.getInstructor().getName(),
                 enrolled,
                 ProgressInfo.of(completed, ordered.size()),
-                resumeLessonId,
+                resume,
                 modules,
                 !missing.isEmpty(),
                 missing);
@@ -282,6 +282,7 @@ public class LearningService {
 
     // ================================================================== apoio
 
+    /** Curso da última aula vista, inclusive concluído (revisão); pula despublicado, sem matrícula ou bloqueado. */
     private Optional<ContinueLearningResponse> continueLearning(UUID userId,
                                                                 Set<UUID> enrolledCourseIds,
                                                                 Map<UUID, ProgressInfo> progress,
@@ -289,17 +290,17 @@ public class LearningService {
         for (LessonProgress recent : progressRepository.findTop10ByUserIdOrderByUpdatedAtDesc(userId)) {
             Course course = recent.getLesson().getModule().getCourse();
             ProgressInfo courseProgress = progress.get(course.getId());
-            if (!course.isPublished() || !enrolledCourseIds.contains(course.getId())
+            if (!recent.wasSeen() || !course.isPublished() || !enrolledCourseIds.contains(course.getId())
                     || lockedCourseIds.contains(course.getId())
-                    || courseProgress == null || courseProgress.isComplete()) {
+                    || courseProgress == null) {
                 continue;
             }
-            Optional<Lesson> resume = ResumeResolver.resolve(
+            Optional<ResumePoint> resume = ResumeResolver.resolve(
                     ResumeResolver.orderedLessons(course), progressByLesson(userId, course.getId()));
             if (resume.isPresent()) {
                 return Optional.of(new ContinueLearningResponse(
                         course.getId(), course.getTitle(), course.getThumbnailUrl(),
-                        resume.get().getId(), resume.get().getTitle(), courseProgress));
+                        resume.get(), courseProgress));
             }
         }
         return Optional.empty();
