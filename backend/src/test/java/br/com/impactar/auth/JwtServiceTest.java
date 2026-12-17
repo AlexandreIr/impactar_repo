@@ -60,6 +60,14 @@ class JwtServiceTest {
     }
 
     @Test
+    void sessionVersionGoesInSvClaim() {
+        ReflectionTestUtils.setField(user, "sessionVersion", 3L);
+
+        assertEquals(3L, decoder.decode(jwtService.issue(user)).<Number>getClaim("sv").longValue());
+        assertEquals(2L, decoder.decode(jwtService.issue(user, 2L)).<Number>getClaim("sv").longValue());
+    }
+
+    @Test
     void acceptedTermsClearsTcClaim() {
         when(consentService.hasAcceptedCurrent(user.getId())).thenReturn(true);
 

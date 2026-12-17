@@ -59,6 +59,13 @@ public class User extends BaseEntity {
     @Column(name = "last_login_at", insertable = false, updatable = false)
     private Instant lastLoginAt;
 
+    /**
+     * Versão de sessão (claim sv do JWT). Só muda via UserRepository.incrementSessionVersion:
+     * salvar o usuário nunca sobrescreve um logout geral simultâneo.
+     */
+    @Column(name = "session_version", insertable = false, updatable = false)
+    private long sessionVersion;
+
     protected User() {
         // JPA
     }
@@ -162,5 +169,9 @@ public class User extends BaseEntity {
 
     public Instant getLastLoginAt() {
         return lastLoginAt;
+    }
+
+    public long getSessionVersion() {
+        return sessionVersion;
     }
 }

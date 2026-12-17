@@ -9,11 +9,9 @@ import {
   TERMS_PATH,
   decodeToken,
   homeFor,
+  isPublicPath,
 } from "@/lib/auth";
 import type { SessionPayload } from "@/types/auth";
-
-/** Páginas acessíveis com ou sem login. */
-const PUBLIC_PATHS = ["/validar", "/esqueci-senha", "/redefinir-senha", "/convite"];
 
 /** Backend (mesma variável do next.config.ts). */
 const API_URL = process.env.API_URL ?? "http://localhost:8080";
@@ -118,7 +116,7 @@ function route(request: NextRequest, session: SessionPayload | null): URL | null
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))) {
+  if (isPublicPath(pathname)) {
     return NextResponse.next();
   }
 

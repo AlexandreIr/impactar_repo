@@ -6,10 +6,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -52,4 +55,18 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Modifying
     @Query("update User u set u.lastLoginAt = :at where u.id = :id")
     int updateLastLoginAt(@Param("id") UUID id, @Param("at") Instant at);
+
+    /** Versão de sessão do usuário ativo; vazio se desativado ou removido. Roda a cada requisição. */
+    @Query("select u.sessionVersion from User u where u.id = :id and u.active = true")
+    Optional<Long> findActiveSessionVersion(@Param("id") UUID id);
+
+    /** Invalida todos os JWTs já emitidos para o usuário. Também trava a linha até o commit. */
+    @Modifying
+    @Query("update User u set u.sessionVersion = u.sessionVersion + 1 where u.id = :id")
+    int incrementSessionVersion(@Param("id") UUID id);
+
+    /** Trava a linha: renovação de sessão e logout geral do mesmo usuário rodam em fila. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> findForUpdate(@Param("id") UUID id);
 }

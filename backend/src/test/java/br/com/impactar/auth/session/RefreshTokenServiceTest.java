@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -31,6 +32,8 @@ import br.com.impactar.user.UserRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -42,6 +45,7 @@ class RefreshTokenServiceTest {
 
     private final RefreshTokenRepository repository = mock(RefreshTokenRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
 
     /** "Banco" em memória, indexado pelo hash. */
     private final Map<String, RefreshToken> byHash = new HashMap<>();
@@ -51,7 +55,8 @@ class RefreshTokenServiceTest {
     void setUp() {
         user = new User("Ana", "ana@sp.gov.br", "hash", Role.STUDENT);
         ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
-        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(userRepository.findForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(userRepository.findActiveSessionVersion(user.getId())).thenReturn(Optional.of(1L));
 
         when(repository.save(any(RefreshToken.class))).thenAnswer(inv -> {
             RefreshToken token = inv.getArgument(0);
@@ -60,6 +65,8 @@ class RefreshTokenServiceTest {
             return token;
         });
         when(repository.findForUpdate(anyString())).thenAnswer(inv -> Optional.ofNullable(byHash.get(inv.getArgument(0))));
+        when(repository.findUserIdByTokenHash(anyString())).thenAnswer(inv ->
+                Optional.ofNullable(byHash.get(inv.getArgument(0))).map(RefreshToken::getUserId));
         when(repository.findByTokenHash(anyString())).thenAnswer(inv -> Optional.ofNullable(byHash.get(inv.getArgument(0))));
         when(repository.findById(any(UUID.class))).thenAnswer(inv -> byHash.values().stream()
                 .filter(token -> inv.getArgument(0).equals(token.getId()))
@@ -67,7 +74,8 @@ class RefreshTokenServiceTest {
     }
 
     private RefreshTokenService at(Instant now) {
-        return new RefreshTokenService(repository, userRepository, PROPERTIES, Clock.fixed(now, ZoneOffset.UTC));
+        return new RefreshTokenService(repository, userRepository, PROPERTIES, Clock.fixed(now, ZoneOffset.UTC),
+                events);
     }
 
     private RefreshToken stored(String raw) {
@@ -147,7 +155,7 @@ class RefreshTokenServiceTest {
         ApiException ex = assertThrows(ApiException.class, () -> at(T0.plusSeconds(5)).rotate(first, "ua"));
 
         assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatus());
-        verify(repository).revokeAllActive(user.getId(), T0.plusSeconds(5));
+        verify(repository, never()).revokeAllActive(any(), any());       // não derruba um login novo
         verify(repository, times(2)).save(any(RefreshToken.class));      // issue + 1ª rotação; nenhuma sessão nova
     }
 
@@ -160,15 +168,39 @@ class RefreshTokenServiceTest {
 
         assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatus());
         verify(repository).revokeAllActive(user.getId(), T0.plusSeconds(11));
+        verify(userRepository).incrementSessionVersion(user.getId());
+        verify(events).publishEvent(new SessionsRevokedEvent(user.getId()));
     }
 
     @Test
-    void loggedOutTokenCannotBeReused() {
+    void loggedOutTokenIsRejectedWithoutDroppingNewLogin() {
         String raw = at(T0).issue(user.getId(), "ua");
         at(T0).revoke(raw);
 
         assertThrows(ApiException.class, () -> at(T0.plusSeconds(1)).rotate(raw, "ua"));
-        verify(repository).revokeAllActive(user.getId(), T0.plusSeconds(1));
+        verify(repository, never()).revokeAllActive(any(), any());
+        verify(userRepository, never()).incrementSessionVersion(any());
+    }
+
+    @Test
+    void revokeAllInvalidatesAccessTokensBeforeRefreshTokens() {
+        at(T0).revokeAll(user.getId());
+
+        InOrder order = inOrder(userRepository, repository);
+        order.verify(userRepository).incrementSessionVersion(user.getId());   // trava o usuário primeiro
+        order.verify(repository).revokeAllActive(user.getId(), T0);
+        verify(events).publishEvent(new SessionsRevokedEvent(user.getId()));
+    }
+
+    @Test
+    void rotateLocksUserBeforeToken() {
+        String raw = at(T0).issue(user.getId(), "ua");
+
+        at(T0.plusSeconds(60)).rotate(raw, "ua");
+
+        InOrder order = inOrder(userRepository, repository);
+        order.verify(userRepository).findForUpdate(user.getId());
+        order.verify(repository).findForUpdate(anyString());
     }
 
     @Test
@@ -196,8 +228,9 @@ class RefreshTokenServiceTest {
     void revokeAllExceptKeepsCurrentSession() {
         String current = at(T0).issue(user.getId(), "ua");
 
-        at(T0).revokeAllExcept(user.getId(), current);
+        assertEquals(1L, at(T0).revokeAllExcept(user.getId(), current));
 
+        verify(userRepository).incrementSessionVersion(user.getId());
         verify(repository).revokeAllActiveExcept(user.getId(), stored(current).getId(), T0);
         verify(repository, never()).revokeAllActive(any(), any());
     }

@@ -16,6 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
+    /** Senha trocada e a versão de sessão para o novo JWT deste dispositivo. */
+    public record PasswordChange(User user, long sessionVersion) {
+    }
+
     private static final String INVALID_CREDENTIALS = "E-mail ou senha inválidos.";
     private static final String INVALID_SESSION = "Sessão inválida. Faça login novamente.";
 
@@ -67,7 +71,7 @@ public class AuthService {
      * (identificada pelo refresh do cookie; sem ele, derruba todas).
      */
     @Transactional
-    public User changePassword(UUID userId, String currentPassword, String newPassword, String currentRefreshToken) {
+    public PasswordChange changePassword(UUID userId, String currentPassword, String newPassword, String currentRefreshToken) {
         User user = getActiveUser(userId);
 
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
@@ -78,8 +82,8 @@ public class AuthService {
         }
 
         user.changePassword(passwordEncoder.encode(newPassword));
-        refreshTokenService.revokeAllExcept(user.getId(), currentRefreshToken);
-        return user;
+        long sessionVersion = refreshTokenService.revokeAllExcept(user.getId(), currentRefreshToken);
+        return new PasswordChange(user, sessionVersion);
     }
 
     @Transactional

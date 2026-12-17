@@ -173,9 +173,15 @@ export default function ProfilePage() {
     setLoggingOut(true);
     try {
       await (everywhere ? authService.logoutAll() : authService.logout());
-    } finally {
-      window.location.assign(LOGIN_PATH);
+    } catch (error) {
+      // Logout geral que falhou não pode parecer que funcionou
+      if (everywhere) {
+        toast.error(getErrorMessage(error));
+        setLoggingOut(false);
+        return;
+      }
     }
+    window.location.assign(LOGIN_PATH);
   }
 
   return (

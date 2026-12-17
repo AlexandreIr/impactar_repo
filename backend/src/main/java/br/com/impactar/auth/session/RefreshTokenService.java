@@ -14,6 +14,7 @@ import br.com.impactar.user.UserRepository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
  * - Rotação: o token usado é revogado e aponta para o sucessor.
  * - Reuso dentro de app.jwt.refresh-reuse-grace (10 s) após a rotação: aceito (abas/proxy em paralelo).
  * - Reuso depois disso: tratado como roubo; todas as sessões do usuário caem.
+ * - Token encerrado por logout (sem sucessor): só recusado. É o outro dispositivo tentando renovar
+ *   depois do logout geral; derrubar tudo de novo tiraria quem acabou de entrar.
+ * - Derrubar sessões também soma 1 à versão de sessão: os JWTs já emitidos param de valer na hora.
  * - Usuário desativado ou removido: refresh recusado e sessões revogadas.
  */
 @Service
@@ -43,15 +47,18 @@ public class RefreshTokenService {
     private final UserRepository userRepository;
     private final JwtProperties properties;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public RefreshTokenService(RefreshTokenRepository repository,
                                UserRepository userRepository,
                                JwtProperties properties,
-                               Clock clock) {
+                               Clock clock,
+                               ApplicationEventPublisher events) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.properties = properties;
         this.clock = clock;
+        this.events = events;
     }
 
     /** Nova sessão (login). Retorna o valor bruto para o cookie. */
@@ -70,7 +77,14 @@ public class RefreshTokenService {
             throw ApiException.unauthorized(INVALID_SESSION);
         }
         Instant now = clock.instant();
-        RefreshToken current = repository.findForUpdate(ResetTokens.hash(rawToken.trim()))
+        String hash = ResetTokens.hash(rawToken.trim());
+        UUID userId = repository.findUserIdByTokenHash(hash)
+                .orElseThrow(() -> ApiException.unauthorized(INVALID_SESSION));
+
+        // Usuário travado antes do token, na mesma ordem do revokeAll: um logout geral simultâneo
+        // ou já terminou (token revogado) ou espera e derruba também o sucessor criado aqui.
+        Optional<User> user = userRepository.findForUpdate(userId).filter(User::isActive);
+        RefreshToken current = repository.findForUpdate(hash)
                 .orElseThrow(() -> ApiException.unauthorized(INVALID_SESSION));
 
         if (current.isExpired(now)) {
@@ -80,21 +94,20 @@ public class RefreshTokenService {
         boolean concurrentRotation = current.isRecentlyRotated(now, properties.refreshReuseGrace());
         if (concurrentRotation && sessionEnded(current)) {
             // Rotacionado há pouco, mas a sessão foi encerrada depois (logout, reset de senha, desativação).
-            int revoked = repository.revokeAllActive(current.getUserId(), now);
-            log.warn("Refresh token reutilizado após encerramento da sessão (usuário {}): {} sessão(ões) revogada(s)",
-                    current.getUserId(), revoked);
+            throw ApiException.unauthorized(INVALID_SESSION);
+        }
+        if (current.isRevoked() && current.getReplacedBy() == null) {
             throw ApiException.unauthorized(INVALID_SESSION);
         }
         if (current.isRevoked() && !concurrentRotation) {
-            int revoked = repository.revokeAllActive(current.getUserId(), now);
+            int revoked = revokeAll(current.getUserId());
             log.warn("Refresh token revogado reutilizado (usuário {}): {} sessão(ões) revogada(s)",
                     current.getUserId(), revoked);
             throw ApiException.unauthorized(INVALID_SESSION);
         }
 
-        Optional<User> user = userRepository.findById(current.getUserId()).filter(User::isActive);
         if (user.isEmpty()) {
-            repository.revokeAllActive(current.getUserId(), now);
+            revokeAll(current.getUserId());
             throw ApiException.unauthorized(INVALID_SESSION);
         }
 
@@ -115,22 +128,37 @@ public class RefreshTokenService {
                 .ifPresent(token -> token.revoke(clock.instant()));
     }
 
-    /** Derruba todas as sessões do usuário (logout geral, desativação, reset de senha). */
+    /** Derruba todas as sessões do usuário na hora (logout geral, desativação, reset de senha). */
     @Transactional
     public int revokeAll(UUID userId) {
+        invalidateAccessTokens(userId);
         return repository.revokeAllActive(userId, clock.instant());
     }
 
-    /** Derruba as outras sessões, mantendo a do refresh informado (troca de senha pelo usuário). */
+    /**
+     * Derruba as outras sessões, mantendo a do refresh informado (troca de senha pelo usuário).
+     * O JWT atual também cai: retorna a nova versão de sessão, para emitir outro.
+     */
     @Transactional
-    public int revokeAllExcept(UUID userId, String keepRawToken) {
+    public long revokeAllExcept(UUID userId, String keepRawToken) {
+        invalidateAccessTokens(userId);
         Optional<RefreshToken> keep = keepRawToken == null || keepRawToken.isBlank()
                 ? Optional.empty()
                 : repository.findByTokenHash(ResetTokens.hash(keepRawToken.trim()))
                         .filter(token -> token.getUserId().equals(userId));
-        return keep.isPresent()
-                ? repository.revokeAllActiveExcept(userId, keep.get().getId(), clock.instant())
-                : repository.revokeAllActive(userId, clock.instant());
+        if (keep.isPresent()) {
+            repository.revokeAllActiveExcept(userId, keep.get().getId(), clock.instant());
+        } else {
+            repository.revokeAllActive(userId, clock.instant());
+        }
+        return userRepository.findActiveSessionVersion(userId)
+                .orElseThrow(() -> ApiException.unauthorized(INVALID_SESSION));
+    }
+
+    /** Todo JWT já emitido passa a dar 401; as telas abertas são avisadas após o commit. */
+    private void invalidateAccessTokens(UUID userId) {
+        userRepository.incrementSessionVersion(userId);
+        events.publishEvent(new SessionsRevokedEvent(userId));
     }
 
     /** Todo dia, 3h15 em São Paulo: apaga tokens expirados há mais de 30 dias. */

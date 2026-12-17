@@ -6,6 +6,7 @@ import java.util.List;
 import br.com.impactar.ratelimit.RateLimitFilter;
 import br.com.impactar.ratelimit.RateLimitProperties;
 import br.com.impactar.ratelimit.RateLimiter;
+import jakarta.servlet.DispatcherType;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,9 +28,9 @@ import org.springframework.security.web.SecurityFilterChain;
  *
  * Primeiro acesso, nesta ordem (D5):
  * 1. Termo pendente (claim tc): apenas ROLE_TERMS_ACCEPTANCE_REQUIRED.
- *    Só chama /auth/me, /auth/terms/accept, /auth/logout e /auth/logout-all.
+ *    Só chama /auth/me, /auth/session/events, /auth/terms/accept, /auth/logout e /auth/logout-all.
  * 2. Troca de senha pendente (claim mcp): apenas ROLE_PASSWORD_CHANGE_REQUIRED.
- *    Só chama /auth/me, /auth/terms/accept, /auth/change-password, /auth/logout e /auth/logout-all.
+ *    Só chama /auth/me, /auth/session/events, /auth/terms/accept, /auth/change-password, /auth/logout e /auth/logout-all.
  *
  * CSRF desabilitado: cookie SameSite=Lax + API só aceita JSON
  * (formulário de outro site não consegue enviar application/json sem preflight).
@@ -57,6 +58,8 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Continuação de uma requisição já autorizada (encerramento do SSE)
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/error", "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/logout", "/auth/refresh",
                                 "/auth/forgot-password",
@@ -64,7 +67,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/public/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/public/invites/*/signup",
                                 "/public/signup/confirm").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/auth/me", "/auth/session/events").authenticated()
                         .requestMatchers(HttpMethod.POST, "/auth/terms/accept", "/auth/logout-all").authenticated()
                         .requestMatchers(HttpMethod.POST, "/auth/change-password")
                                 .hasAnyRole(PASSWORD_CHANGE_REQUIRED, "ADMIN", "INSTRUCTOR", "STUDENT")

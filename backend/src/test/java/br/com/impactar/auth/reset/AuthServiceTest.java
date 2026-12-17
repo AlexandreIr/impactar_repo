@@ -106,7 +106,12 @@ class AuthServiceTest {
         when(userRepository.findWithSchoolById(any())).thenReturn(Optional.of(user));
         assertTrue(user.isMustChangePassword());
 
-        authService.changePassword(UUID.randomUUID(), PASSWORD, "NovaSenha@456", "refresh-atual");
+        when(refreshTokenService.revokeAllExcept(user.getId(), "refresh-atual")).thenReturn(4L);
+
+        AuthService.PasswordChange change =
+                authService.changePassword(UUID.randomUUID(), PASSWORD, "NovaSenha@456", "refresh-atual");
+
+        assertEquals(4L, change.sessionVersion());
 
         assertTrue(passwordEncoder.matches("NovaSenha@456", user.getPasswordHash()));
         assertFalse(user.isMustChangePassword());

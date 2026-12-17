@@ -7,6 +7,13 @@ export const LOGIN_PATH = "/login";
 export const CHANGE_PASSWORD_PATH = "/alterar-senha";
 export const TERMS_PATH = "/termos";
 
+/** Páginas acessíveis com ou sem login. */
+const PUBLIC_PATHS = ["/validar", "/esqueci-senha", "/redefinir-senha", "/convite"];
+
+export function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
 const HOME_BY_ROLE: Record<Role, string> = {
   ADMIN: "/admin",
   INSTRUCTOR: "/instrutor",

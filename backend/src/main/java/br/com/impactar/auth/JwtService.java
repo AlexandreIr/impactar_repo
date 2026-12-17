@@ -2,6 +2,7 @@ package br.com.impactar.auth;
 
 import java.time.Instant;
 
+import br.com.impactar.auth.session.SessionVersionValidator;
 import br.com.impactar.config.JwtProperties;
 import br.com.impactar.consent.ConsentService;
 import br.com.impactar.user.User;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
  *   name = nome (exibição no front)
  *   mcp  = must change password
  *   tc   = terms consent pending (termo de uso da versão vigente ainda não aceito)
+ *   sv   = versão de sessão (conferida a cada requisição pelo SessionVersionValidator)
  */
 @Service
 public class JwtService {
@@ -36,7 +38,13 @@ public class JwtService {
         this.consentService = consentService;
     }
 
+    /** Sessão nova ou renovada: usa a versão lida junto com o usuário. */
     public String issue(User user) {
+        return issue(user, user.getSessionVersion());
+    }
+
+    /** Reemissão dentro de uma sessão existente, com a versão de sessão dela. */
+    public String issue(User user, long sessionVersion) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(ISSUER)
@@ -47,6 +55,7 @@ public class JwtService {
                 .claim("name", user.getName())
                 .claim("mcp", user.isMustChangePassword())
                 .claim("tc", !consentService.hasAcceptedCurrent(user.getId()))
+                .claim(SessionVersionValidator.CLAIM, sessionVersion)
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

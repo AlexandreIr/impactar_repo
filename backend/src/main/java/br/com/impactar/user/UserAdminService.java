@@ -142,7 +142,7 @@ public class UserAdminService {
         user.setRole(request.role());
         user.setActive(request.active());
 
-        // Desativado: nenhuma sessão é renovada (o JWT atual vale por até 15 min)
+        // Desativado: perde o acesso na hora, em todos os dispositivos
         if (deactivated) {
             refreshTokenService.revokeAll(user.getId());
         }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Sans, Outfit } from "next/font/google";
 
+import { SessionGuard } from "@/components/session-guard";
 import { SiteFooter } from "@/components/site-footer";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -34,6 +35,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className={`${dmSans.variable} ${outfit.variable} antialiased`}>
+        <SessionGuard />
         {children}
         <SiteFooter />
         <Toaster richColors position="top-right" />
