@@ -56,6 +56,7 @@ public class ReportController {
             @RequestParam(name = "trailId", required = false) UUID trailId,
             CurrentUser admin) {
         ReportFilter filter = new ReportFilter(directorateId, schoolId, trailId);
+        service.recordExport(filter);
         return ResponseEntity.ok()
                 .contentType(CSV)
                 .header(HttpHeaders.CONTENT_DISPOSITION,

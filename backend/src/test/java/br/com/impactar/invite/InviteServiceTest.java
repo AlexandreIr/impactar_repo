@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.auth.reset.ResetTokens;
 import br.com.impactar.invite.dto.CreateInviteRequest;
@@ -46,7 +47,7 @@ class InviteServiceTest {
     private final RegionalDirectorateRepository directorateRepository = mock(RegionalDirectorateRepository.class);
     private final SchoolRepository schoolRepository = mock(SchoolRepository.class);
     private final InviteService service = new InviteService(repository, directorateRepository, schoolRepository,
-            Clock.fixed(NOW, ZoneOffset.UTC), "https://impactar.com.br/");
+            Clock.fixed(NOW, ZoneOffset.UTC), mock(AuditLog.class), "https://impactar.com.br/");
     private final CurrentUser admin = new CurrentUser(UUID.randomUUID(), Role.ADMIN);
 
     @BeforeEach

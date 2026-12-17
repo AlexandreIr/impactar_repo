@@ -4,6 +4,9 @@ import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
+import br.com.impactar.audit.Changes;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.course.dto.LessonRequest;
 import br.com.impactar.course.dto.LessonResponse;
@@ -29,19 +32,22 @@ public class LessonEditorService {
     private final PrerequisiteStore prerequisiteStore;
     private final NoticeService noticeService;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     public LessonEditorService(LessonRepository lessonRepository,
                                LessonMaterialRepository materialRepository,
                                CourseAccessGuard guard,
                                PrerequisiteStore prerequisiteStore,
                                NoticeService noticeService,
-                               Clock clock) {
+                               Clock clock,
+                               AuditLog auditLog) {
         this.lessonRepository = lessonRepository;
         this.materialRepository = materialRepository;
         this.guard = guard;
         this.prerequisiteStore = prerequisiteStore;
         this.noticeService = noticeService;
         this.clock = clock;
+        this.auditLog = auditLog;
     }
 
     // ------------------------------------------------------------------ aulas
@@ -57,6 +63,7 @@ public class LessonEditorService {
                 normalizeVideoUrl(request.videoUrl()),
                 nextIndex));
         completeForConcludedStudents(module.getCourse(), lesson);
+        auditLog.record(AuditAction.LESSON_CREATED, lesson.getId(), lesson.getTitle(), inCourse(lesson));
         return LessonResponse.from(lesson);
     }
 
@@ -77,10 +84,18 @@ public class LessonEditorService {
     @Transactional
     public LessonResponse updateLesson(UUID lessonId, LessonRequest request, CurrentUser user) {
         Lesson lesson = guard.lesson(lessonId, user);
-        lesson.update(
-                request.title().trim(),
-                Text.trimToNull(request.description()),
-                normalizeVideoUrl(request.videoUrl()));
+        String title = request.title().trim();
+        String description = Text.trimToNull(request.description());
+        String videoUrl = normalizeVideoUrl(request.videoUrl());
+        Changes changes = new Changes()
+                .add("título", lesson.getTitle(), title)
+                .add("descrição", lesson.getDescription(), description)
+                .add("vídeo", lesson.getVideoUrl(), videoUrl);
+
+        lesson.update(title, description, videoUrl);
+        if (!changes.isEmpty()) {
+            auditLog.record(AuditAction.LESSON_UPDATED, lessonId, title, changes + ". " + inCourse(lesson));
+        }
         return LessonResponse.from(lesson);
     }
 
@@ -89,6 +104,7 @@ public class LessonEditorService {
         Lesson lesson = guard.lesson(lessonId, user);
         lessonRepository.delete(lesson);
         lessonRepository.flush();
+        auditLog.record(AuditAction.LESSON_DELETED, lessonId, lesson.getTitle(), inCourse(lesson));
     }
 
     @Transactional
@@ -106,6 +122,7 @@ public class LessonEditorService {
         int nextIndex = materialRepository.findMaxOrderIndex(lessonId) + 1;
         LessonMaterial material = materialRepository.save(
                 new LessonMaterial(lesson, request.title().trim(), request.url().trim(), nextIndex));
+        auditLog.record(AuditAction.MATERIAL_ADDED, material.getId(), material.getTitle(), inLesson(lesson));
         return MaterialResponse.from(material);
     }
 
@@ -113,6 +130,15 @@ public class LessonEditorService {
     public void deleteMaterial(UUID materialId, CurrentUser user) {
         LessonMaterial material = guard.material(materialId, user);
         materialRepository.delete(material);
+        auditLog.record(AuditAction.MATERIAL_DELETED, materialId, material.getTitle(), inLesson(material.getLesson()));
+    }
+
+    private static String inCourse(Lesson lesson) {
+        return "Curso: " + lesson.getModule().getCourse().getTitle();
+    }
+
+    private static String inLesson(Lesson lesson) {
+        return "Aula: " + lesson.getTitle() + ". " + inCourse(lesson);
     }
 
     /** Vídeo opcional; se informado, guarda a URL canônica do YouTube. */

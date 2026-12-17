@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.course.dto.LessonRequest;
 import br.com.impactar.notice.NoticeKind;
@@ -42,7 +43,7 @@ class LessonEditorServiceTest {
     private final LessonEditorService service = new LessonEditorService(
             lessonRepository, materialRepository,
             new CourseAccessGuard(mock(CourseRepository.class), moduleRepository, lessonRepository, materialRepository),
-            prerequisiteStore, noticeService, Clock.fixed(NOW, ZoneOffset.UTC));
+            prerequisiteStore, noticeService, Clock.fixed(NOW, ZoneOffset.UTC), mock(AuditLog.class));
 
     private final CurrentUser owner = new CurrentUser(UUID.randomUUID(), Role.INSTRUCTOR);
     private final UUID moduleId = UUID.randomUUID();

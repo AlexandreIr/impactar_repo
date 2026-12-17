@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
+import br.com.impactar.audit.Changes;
 import br.com.impactar.auth.TemporaryPasswordGenerator;
 import br.com.impactar.auth.session.RefreshTokenService;
 import br.com.impactar.notification.CredentialsMailer;
@@ -41,19 +44,22 @@ public class UserAdminService {
     private final CredentialsMailer credentialsMailer;
     private final RefreshTokenService refreshTokenService;
     private final SchoolRepository schoolRepository;
+    private final AuditLog auditLog;
 
     public UserAdminService(UserRepository userRepository,
                             PasswordEncoder passwordEncoder,
                             TemporaryPasswordGenerator passwordGenerator,
                             CredentialsMailer credentialsMailer,
                             RefreshTokenService refreshTokenService,
-                            SchoolRepository schoolRepository) {
+                            SchoolRepository schoolRepository,
+                            AuditLog auditLog) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordGenerator = passwordGenerator;
         this.credentialsMailer = credentialsMailer;
         this.refreshTokenService = refreshTokenService;
         this.schoolRepository = schoolRepository;
+        this.auditLog = auditLog;
     }
 
     @Transactional(readOnly = true)
@@ -90,6 +96,7 @@ public class UserAdminService {
         User user = userRepository.saveAndFlush(newUser);
 
         credentialsMailer.queueWelcome(user);
+        auditLog.recordUser(AuditAction.USER_CREATED, user.getId(), "Perfil: " + label(user.getRole()));
         return UserResponse.from(user);
     }
 
@@ -135,16 +142,27 @@ public class UserAdminService {
         if (functionalId != null && userRepository.existsByFunctionalIdAndIdNot(functionalId, user.getId())) {
             throw ApiException.conflict(FUNCTIONAL_ID_TAKEN);
         }
-        user.setFunctionalId(functionalId);
-        user.setSchool(findSchool(request.schoolId()));
+        School school = findSchool(request.schoolId());
+        String name = request.name().trim();
+        Changes changes = new Changes()
+                .add("nome", user.getName(), name)
+                .addWithValues("perfil", label(user.getRole()), label(request.role()))
+                .addWithValues("conta", accountLabel(user.isActive()), accountLabel(request.active()))
+                .add("ID funcional", user.getFunctionalId(), functionalId)
+                .add("escola", schoolId(user.getSchool()), schoolId(school));
 
-        user.setName(request.name().trim());
+        user.setFunctionalId(functionalId);
+        user.setSchool(school);
+        user.setName(name);
         user.setRole(request.role());
         user.setActive(request.active());
 
         // Desativado: perde o acesso na hora, em todos os dispositivos
         if (deactivated) {
             refreshTokenService.revokeAll(user.getId());
+        }
+        if (!changes.isEmpty()) {
+            auditLog.recordUser(AuditAction.USER_UPDATED, user.getId(), changes.toString());
         }
         return UserResponse.from(user);
     }
@@ -160,6 +178,7 @@ public class UserAdminService {
         user.resetPassword(unusablePasswordHash());
         refreshTokenService.revokeAll(user.getId());
         credentialsMailer.queueAccessReset(user);
+        auditLog.recordUser(AuditAction.USER_ACCESS_RESET, user.getId(), null);
     }
 
     /** Hash de uma senha aleatória descartada: ninguém consegue entrar com ela. */
@@ -173,6 +192,22 @@ public class UserAdminService {
         }
         return schoolRepository.findById(schoolId)
                 .orElseThrow(() -> ApiException.badRequest("Escola não encontrada."));
+    }
+
+    private static UUID schoolId(School school) {
+        return school == null ? null : school.getId();
+    }
+
+    private static String accountLabel(boolean active) {
+        return active ? "ativa" : "desativada";
+    }
+
+    private static String label(Role role) {
+        return switch (role) {
+            case ADMIN -> "Administrador";
+            case INSTRUCTOR -> "Instrutor";
+            case STUDENT -> "Aluno";
+        };
     }
 
     private static String blankToNull(String value) {

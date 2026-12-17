@@ -13,6 +13,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.course.Course;
 import br.com.impactar.course.CourseAccessGuard;
@@ -35,11 +37,14 @@ public class PrerequisiteService {
     private final PrerequisiteStore store;
     private final CourseRepository courseRepository;
     private final CourseAccessGuard guard;
+    private final AuditLog auditLog;
 
-    public PrerequisiteService(PrerequisiteStore store, CourseRepository courseRepository, CourseAccessGuard guard) {
+    public PrerequisiteService(PrerequisiteStore store, CourseRepository courseRepository, CourseAccessGuard guard,
+                               AuditLog auditLog) {
         this.store = store;
         this.courseRepository = courseRepository;
         this.guard = guard;
+        this.auditLog = auditLog;
     }
 
     // ------------------------------------------------------------------ aluno
@@ -103,6 +108,12 @@ public class PrerequisiteService {
         }
 
         store.replace(courseId, required);
+        if (!current.equals(required)) {
+            auditLog.record(AuditAction.COURSE_PREREQUISITES_CHANGED, courseId, course.getTitle(), required.isEmpty()
+                    ? "Nenhum pré-requisito"
+                    : required.stream().map(id -> found.get(id).getTitle())
+                            .collect(Collectors.joining(", ", "Agora exige: ", "")));
+        }
         return store.list(courseId);
     }
 

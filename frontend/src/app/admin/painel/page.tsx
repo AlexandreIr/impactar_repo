@@ -2,12 +2,12 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download, History } from "lucide-react";
 import { toast } from "sonner";
 
 import { SchoolPicker } from "@/components/admin/school-picker";
 import { AppHeader } from "@/components/app-header";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -145,15 +145,15 @@ export default function AdminDashboardPage() {
             <p className="text-sm text-muted-foreground">Alunos com conta ativa e trilhas publicadas.</p>
           </div>
           <div className="space-y-1 sm:text-right">
-            <Button
-              variant="outline"
-              className="w-full sm:w-auto"
-              onClick={handleExport}
-              disabled={exporting || loading || rowCount === 0}
-            >
-              <Download /> {exporting ? "Gerando..." : "Exportar progresso (CSV)"}
-            </Button>
-            <p className="text-xs text-muted-foreground sm:max-w-64">
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <Link href="/admin/painel/auditoria" className={buttonVariants({ variant: "outline" })}>
+                <History /> Auditoria
+              </Link>
+              <Button variant="outline" onClick={handleExport} disabled={exporting || loading || rowCount === 0}>
+                <Download /> {exporting ? "Gerando..." : "Exportar progresso (CSV)"}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground sm:ml-auto sm:max-w-64">
               Contém dados pessoais: use só para a gestão da formação e não repasse o arquivo.
             </p>
           </div>

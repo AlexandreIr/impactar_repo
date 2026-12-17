@@ -3,6 +3,9 @@ package br.com.impactar.course;
 import java.util.List;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
+import br.com.impactar.audit.Changes;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.course.dto.CourseDetailResponse;
 import br.com.impactar.course.dto.CourseRequest;
@@ -26,17 +29,20 @@ public class CourseEditorService {
     private final LessonRepository lessonRepository;
     private final UserRepository userRepository;
     private final CourseAccessGuard guard;
+    private final AuditLog auditLog;
 
     public CourseEditorService(CourseRepository courseRepository,
                                CourseModuleRepository moduleRepository,
                                LessonRepository lessonRepository,
                                UserRepository userRepository,
-                               CourseAccessGuard guard) {
+                               CourseAccessGuard guard,
+                               AuditLog auditLog) {
         this.courseRepository = courseRepository;
         this.moduleRepository = moduleRepository;
         this.lessonRepository = lessonRepository;
         this.userRepository = userRepository;
         this.guard = guard;
+        this.auditLog = auditLog;
     }
 
     // ------------------------------------------------------------------ cursos
@@ -64,18 +70,32 @@ public class CourseEditorService {
                 Text.trimToNull(request.thumbnailUrl()),
                 request.workloadHours()));
         applySigner(course, request, user);
+        auditLog.record(AuditAction.COURSE_CREATED, course.getId(), course.getTitle(), null);
         return CourseDetailResponse.from(course);
     }
 
     @Transactional
     public CourseDetailResponse updateCourse(UUID courseId, CourseRequest request, CurrentUser user) {
         Course course = guard.course(courseId, user);
-        course.update(
-                request.title().trim(),
-                Text.trimToNull(request.description()),
-                Text.trimToNull(request.thumbnailUrl()),
-                request.workloadHours());
+        String title = request.title().trim();
+        String description = Text.trimToNull(request.description());
+        String thumbnailUrl = Text.trimToNull(request.thumbnailUrl());
+        Changes changes = new Changes()
+                .add("título", course.getTitle(), title)
+                .add("descrição", course.getDescription(), description)
+                .add("imagem", course.getThumbnailUrl(), thumbnailUrl)
+                .add("carga horária", course.getWorkloadHours(), request.workloadHours());
+        String signerName = course.getSignerName();
+        String signerRole = course.getSignerRole();
+
+        course.update(title, description, thumbnailUrl, request.workloadHours());
         applySigner(course, request, user);
+
+        changes.add("nome do signatário", signerName, course.getSignerName())
+                .add("cargo do signatário", signerRole, course.getSignerRole());
+        if (!changes.isEmpty()) {
+            auditLog.record(AuditAction.COURSE_UPDATED, courseId, title, changes.toString());
+        }
         return CourseDetailResponse.from(course);
     }
 
@@ -99,6 +119,10 @@ public class CourseEditorService {
             }
         }
 
+        if (course.isPublished() != published) {
+            auditLog.record(published ? AuditAction.COURSE_PUBLISHED : AuditAction.COURSE_UNPUBLISHED,
+                    courseId, course.getTitle(), null);
+        }
         course.setPublished(published);
         return CourseDetailResponse.from(course);
     }
@@ -111,6 +135,7 @@ public class CourseEditorService {
         }
         courseRepository.delete(course);
         courseRepository.flush();   // erros de integridade (ex.: certificado emitido) viram 409 aqui
+        auditLog.record(AuditAction.COURSE_DELETED, courseId, course.getTitle(), null);
     }
 
     // ------------------------------------------------------------------ módulos
@@ -120,13 +145,19 @@ public class CourseEditorService {
         Course course = guard.course(courseId, user);
         int nextIndex = moduleRepository.findMaxOrderIndex(courseId) + 1;
         CourseModule module = moduleRepository.save(new CourseModule(course, title.trim(), nextIndex));
+        auditLog.record(AuditAction.MODULE_CREATED, module.getId(), module.getTitle(), inCourse(course));
         return ModuleResponse.from(module);
     }
 
     @Transactional
     public ModuleResponse renameModule(UUID moduleId, String title, CurrentUser user) {
         CourseModule module = guard.module(moduleId, user);
+        String previous = module.getTitle();
         module.setTitle(title.trim());
+        if (!previous.equals(module.getTitle())) {
+            auditLog.record(AuditAction.MODULE_RENAMED, moduleId, module.getTitle(),
+                    "Antes: " + previous + ". " + inCourse(module.getCourse()));
+        }
         return ModuleResponse.from(module);
     }
 
@@ -135,6 +166,11 @@ public class CourseEditorService {
         CourseModule module = guard.module(moduleId, user);
         moduleRepository.delete(module);
         moduleRepository.flush();
+        auditLog.record(AuditAction.MODULE_DELETED, moduleId, module.getTitle(), inCourse(module.getCourse()));
+    }
+
+    private static String inCourse(Course course) {
+        return "Curso: " + course.getTitle();
     }
 
     @Transactional

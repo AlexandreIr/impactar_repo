@@ -12,11 +12,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.importing.CsvWriter;
 import br.com.impactar.report.dto.DashboardResponse;
 
@@ -40,10 +43,13 @@ public class ReportService {
 
     private final ReportStore store;
     private final Clock clock;
+    private final AuditLog auditLog;
 
-    public ReportService(ReportStore store, Clock clock) {
+    public ReportService(ReportStore store, Clock clock,
+                         AuditLog auditLog) {
         this.store = store;
         this.clock = clock;
+        this.auditLog = auditLog;
     }
 
     /** @param certificateDays período dos certificados em dias; null = desde o início */
@@ -54,6 +60,23 @@ public class ReportService {
                 store.users(filter, now.minus(LOGIN_WINDOW)),
                 store.trails(filter, today()),
                 store.certificates(filter, certificateDays == null ? null : now.minus(Duration.ofDays(certificateDays))));
+    }
+
+    /** Registra a exportação antes de começar o download: o envio roda fora desta transação. */
+    @Transactional
+    public void recordExport(ReportFilter filter) {
+        List<String> filters = new ArrayList<>();
+        if (filter.directorateId() != null) {
+            filters.add("diretoria");
+        }
+        if (filter.schoolId() != null) {
+            filters.add("escola");
+        }
+        if (filter.trailId() != null) {
+            filters.add("trilha");
+        }
+        auditLog.record(AuditAction.PROGRESS_EXPORTED, null, null,
+                filters.isEmpty() ? "Todos os alunos" : "Filtrado por: " + String.join(", ", filters));
     }
 
     /** Grava o CSV direto na resposta. Log só com a contagem e o id do admin (LGPD). */

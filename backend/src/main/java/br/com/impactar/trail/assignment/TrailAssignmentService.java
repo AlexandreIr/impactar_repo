@@ -10,6 +10,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.certificate.CertificateIssuer;
 import br.com.impactar.notice.NoticeKind;
@@ -48,17 +50,20 @@ public class TrailAssignmentService {
     private final NoticeService noticeService;
     private final CertificateIssuer certificateIssuer;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     public TrailAssignmentService(TrailRepository trailRepository,
                                   TrailAssignmentStore store,
                                   NoticeService noticeService,
                                   CertificateIssuer certificateIssuer,
-                                  Clock clock) {
+                                  Clock clock,
+                                  AuditLog auditLog) {
         this.trailRepository = trailRepository;
         this.store = store;
         this.noticeService = noticeService;
         this.certificateIssuer = certificateIssuer;
         this.clock = clock;
+        this.auditLog = auditLog;
     }
 
     /** Alunos que serão gravados (novos + promovidos a obrigatória) e o resumo para a tela. */
@@ -87,6 +92,9 @@ public class TrailAssignmentService {
             store.concludedWithoutCertificate(trailId, plan.affected()).forEach(certificateIssuer::issuePending);
         }
         AssignmentResult result = plan.result();
+        if (!plan.affected().isEmpty()) {
+            auditLog.record(AuditAction.TRAIL_ASSIGNED, trailId, trail.getTitle(), describe(request, result));
+        }
         log.info("Trilha {} atribuída: {} nova(s), {} promovida(s), {} já obrigatória(s), {} ignorada(s)", trailId,
                 result.newEnrollments(), result.upgraded(), result.alreadyMandatory(), result.skipped());
         return result;
@@ -112,9 +120,11 @@ public class TrailAssignmentService {
     /** Tira a obrigatoriedade e o prazo. Matrícula, progresso e certificado continuam. */
     @Transactional
     public void unassign(UUID trailId, UUID userId) {
+        Trail trail = trailRepository.findById(trailId).orElseThrow(TrailAssignmentService::trailNotFound);
         if (!store.unassign(trailId, userId)) {
             throw ApiException.notFound("Este aluno não tem a trilha atribuída.");
         }
+        auditLog.recordForUser(AuditAction.TRAIL_UNASSIGNED, trailId, trail.getTitle(), userId, null);
     }
 
     private void validate(Trail trail, AssignmentRequest request) {
@@ -162,6 +172,18 @@ public class TrailAssignmentService {
             }
         }
         return new Plan(affected, new AssignmentResult(created, upgraded, alreadyMandatory, skipped));
+    }
+
+    /** "12 aluno(s), por escola; obrigatória; prazo 28/02/2027". */
+    private static String describe(AssignmentRequest request, AssignmentResult result) {
+        String target = switch (request.target()) {
+            case DIRECTORATE -> "por diretoria";
+            case SCHOOL -> "por escola";
+            case USERS -> "por seleção";
+        };
+        return (result.newEnrollments() + result.upgraded()) + " aluno(s), " + target
+                + (request.mandatory() ? "; obrigatória" : "; opcional")
+                + (request.dueDate() == null ? "" : "; prazo " + request.dueDate().format(DATE));
     }
 
     private static String noticeBody(AssignmentRequest request) {

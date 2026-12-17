@@ -8,6 +8,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.certificate.CertificateIssuer;
 import br.com.impactar.course.Course;
@@ -34,22 +36,27 @@ public class QuizService {
 
     public static final int DEFAULT_PASSING_SCORE = 70;
 
+    private static final QuizEditorResponse EMPTY = new QuizEditorResponse(false, DEFAULT_PASSING_SCORE, List.of());
+
     private final QuizStore store;
     private final CourseAccessGuard guard;
     private final LearningService learningService;
     private final CertificateIssuer certificateIssuer;
     private final Clock clock;
+    private final AuditLog auditLog;
 
     public QuizService(QuizStore store,
                        CourseAccessGuard guard,
                        LearningService learningService,
                        CertificateIssuer certificateIssuer,
-                       Clock clock) {
+                       Clock clock,
+                       AuditLog auditLog) {
         this.store = store;
         this.guard = guard;
         this.learningService = learningService;
         this.certificateIssuer = certificateIssuer;
         this.clock = clock;
+        this.auditLog = auditLog;
     }
 
     // ------------------------------------------------------------------ editor
@@ -58,12 +65,12 @@ public class QuizService {
     @Transactional(readOnly = true)
     public QuizEditorResponse edit(UUID courseId, CurrentUser user) {
         guard.course(courseId, user);
-        return store.find(courseId).orElse(new QuizEditorResponse(false, DEFAULT_PASSING_SCORE, List.of()));
+        return store.find(courseId).orElse(EMPTY);
     }
 
     @Transactional
     public QuizEditorResponse save(UUID courseId, QuizEditorRequest request, CurrentUser user) {
-        guard.course(courseId, user);
+        Course course = guard.course(courseId, user);
         if (request.active() && request.questions().isEmpty()) {
             throw ApiException.badRequest("Adicione pelo menos uma questão antes de ativar a avaliação.");
         }
@@ -74,11 +81,19 @@ public class QuizService {
             }
         }
 
+        QuizEditorResponse previous = store.find(courseId).orElse(EMPTY);
         store.saveSettings(courseId, request.active(), request.passingScore(), clock.instant());
         // Só a nota mínima mudou: mantém os ids para não derrubar quem está respondendo
         QuizEditorResponse current = store.find(courseId).orElseThrow();
-        if (!sameQuestions(current.questions(), questions)) {
+        boolean questionsChanged = !sameQuestions(current.questions(), questions);
+        if (questionsChanged) {
             store.replaceQuestions(courseId, questions);
+        }
+        if (questionsChanged || previous.active() != request.active()
+                || previous.passingScore() != request.passingScore()) {
+            auditLog.record(AuditAction.QUIZ_CHANGED, courseId, course.getTitle(),
+                    (request.active() ? "Ativa" : "Inativa") + "; nota mínima " + request.passingScore() + "%; "
+                            + questions.size() + " questão(ões)" + (questionsChanged ? "; questões alteradas" : ""));
         }
         return store.find(courseId).orElseThrow();
     }

@@ -4,10 +4,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.auth.reset.ResetTokens;
 import br.com.impactar.invite.dto.CreateInviteRequest;
@@ -38,6 +41,7 @@ public class InviteService {
 
     private static final Logger log = LoggerFactory.getLogger(InviteService.class);
     private static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final int MAX_TOKEN_LENGTH = 100;
     private static final int SCHOOL_LIMIT = 20;
     private static final int MIN_TERM = 2;
@@ -46,17 +50,20 @@ public class InviteService {
     private final RegionalDirectorateRepository directorateRepository;
     private final SchoolRepository schoolRepository;
     private final Clock clock;
+    private final AuditLog auditLog;
     private final String inviteBaseUrl;
 
     public InviteService(InviteLinkRepository repository,
                          RegionalDirectorateRepository directorateRepository,
                          SchoolRepository schoolRepository,
                          Clock clock,
+                         AuditLog auditLog,
                          @Value("${app.frontend-url}") String frontendUrl) {
         this.repository = repository;
         this.directorateRepository = directorateRepository;
         this.schoolRepository = schoolRepository;
         this.clock = clock;
+        this.auditLog = auditLog;
         this.inviteBaseUrl = frontendUrl.replaceAll("/+$", "") + "/convite/";
     }
 
@@ -76,6 +83,7 @@ public class InviteService {
                 admin.id(),
                 now));
         log.info("Convite {} criado", invite.getId());
+        auditLog.record(AuditAction.INVITE_CREATED, invite.getId(), invite.getLabel(), describe(invite, request));
         return new CreatedInviteResponse(InviteResponse.from(invite, now), inviteBaseUrl + rawToken);
     }
 
@@ -93,6 +101,9 @@ public class InviteService {
         InviteLink invite = repository.findById(id)
                 .orElseThrow(() -> ApiException.notFound("Convite não encontrado."));
         Instant now = clock.instant();
+        if (invite.getRevokedAt() == null) {
+            auditLog.record(AuditAction.INVITE_REVOKED, id, invite.getLabel(), null);
+        }
         invite.revoke(now);
         log.info("Convite {} revogado", id);
         return InviteResponse.from(invite, now);
@@ -127,6 +138,13 @@ public class InviteService {
     }
 
     // ------------------------------------------------------------------ apoio
+
+    /** "Geral; permanente; sem limite de usos". Nunca o link nem o token. */
+    private static String describe(InviteLink invite, CreateInviteRequest request) {
+        return (invite.getDirectorate() == null ? "Geral" : invite.getDirectorate().getName())
+                + (request.validUntil() == null ? "; permanente" : "; válido até " + DATE.format(request.validUntil()))
+                + (invite.getMaxUses() == null ? "; sem limite de usos" : "; até " + invite.getMaxUses() + " uso(s)");
+    }
 
     private RegionalDirectorate findDirectorate(UUID directorateId) {
         if (directorateId == null) {

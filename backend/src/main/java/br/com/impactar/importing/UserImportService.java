@@ -7,6 +7,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.importing.dto.ImportPreview;
 import br.com.impactar.importing.dto.ImportSummary;
 import br.com.impactar.importing.dto.UserImportResult;
@@ -38,17 +40,20 @@ public class UserImportService {
     private final SchoolRepository schoolRepository;
     private final UserAdminService userAdminService;
     private final MailProperties mailProperties;
+    private final AuditLog auditLog;
 
     public UserImportService(UserRepository userRepository,
                              RegionalDirectorateRepository directorateRepository,
                              SchoolRepository schoolRepository,
                              UserAdminService userAdminService,
-                             MailProperties mailProperties) {
+                             MailProperties mailProperties,
+                             AuditLog auditLog) {
         this.userRepository = userRepository;
         this.directorateRepository = directorateRepository;
         this.schoolRepository = schoolRepository;
         this.userAdminService = userAdminService;
         this.mailProperties = mailProperties;
+        this.auditLog = auditLog;
     }
 
     public static byte[] template() {
@@ -94,6 +99,10 @@ public class UserImportService {
         int estimatedDays = estimatedDays(created);
         log.info("Importação de usuários confirmada: {} criado(s), {} atualizado(s), {} e-mail(s) na fila (~{} dia(s))",
                 created, plan.changes().size(), created, estimatedDays);
+        if (created + plan.changes().size() > 0) {
+            auditLog.record(AuditAction.USERS_IMPORTED, null, null,
+                    created + " criado(s), " + plan.changes().size() + " atualizado(s)");
+        }
         return new UserImportResult(created, plan.changes().size(), created, estimatedDays);
     }
 

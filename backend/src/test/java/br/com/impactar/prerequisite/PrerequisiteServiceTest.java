@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.course.Course;
 import br.com.impactar.course.CourseAccessGuard;
@@ -39,7 +40,7 @@ class PrerequisiteServiceTest {
     private final CourseRepository courseRepository = mock(CourseRepository.class);
     private final PrerequisiteService service = new PrerequisiteService(store, courseRepository,
             new CourseAccessGuard(courseRepository, mock(CourseModuleRepository.class),
-                    mock(LessonRepository.class), mock(LessonMaterialRepository.class)));
+                    mock(LessonRepository.class), mock(LessonMaterialRepository.class)), mock(AuditLog.class));
 
     private final CurrentUser owner = new CurrentUser(UUID.randomUUID(), Role.INSTRUCTOR);
     private final CurrentUser admin = new CurrentUser(UUID.randomUUID(), Role.ADMIN);

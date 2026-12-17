@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.user.Role;
@@ -32,8 +34,9 @@ class CourseEditorServiceTest {
     private final LessonMaterialRepository materialRepository = mock(LessonMaterialRepository.class);
     private final CourseAccessGuard guard =
             new CourseAccessGuard(courseRepository, moduleRepository, lessonRepository, materialRepository);
+    private final AuditLog auditLog = mock(AuditLog.class);
     private final CourseEditorService service = new CourseEditorService(
-            courseRepository, moduleRepository, lessonRepository, mock(UserRepository.class), guard);
+            courseRepository, moduleRepository, lessonRepository, mock(UserRepository.class), guard, auditLog);
 
     private final UUID ownerId = UUID.randomUUID();
     private final UUID courseId = UUID.randomUUID();
@@ -64,8 +67,11 @@ class CourseEditorServiceTest {
         when(lessonRepository.countByModule_Course_IdAndVideoUrlIsNotNull(courseId)).thenReturn(1L);
 
         service.setPublished(courseId, true, owner);
+        service.setPublished(courseId, true, owner);
 
         assertTrue(course.isPublished());
+        // Publicar de novo o que já está publicado não gera outro registro
+        verify(auditLog).record(AuditAction.COURSE_PUBLISHED, courseId, course.getTitle(), null);
     }
 
     @Test

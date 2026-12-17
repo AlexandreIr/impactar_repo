@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.auth.TemporaryPasswordGenerator;
 import br.com.impactar.auth.session.RefreshTokenService;
 import br.com.impactar.notification.CredentialsMailer;
@@ -46,8 +48,10 @@ class UserAdminServiceTest {
     private final CredentialsMailer credentialsMailer = mock(CredentialsMailer.class);
     private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
     private final SchoolRepository schoolRepository = mock(SchoolRepository.class);
+    private final AuditLog auditLog = mock(AuditLog.class);
     private final UserAdminService service = new UserAdminService(userRepository, passwordEncoder,
-            new TemporaryPasswordGenerator(), credentialsMailer, refreshTokenService, schoolRepository);
+            new TemporaryPasswordGenerator(), credentialsMailer, refreshTokenService, schoolRepository,
+            auditLog);
 
     @Test
     void createSavesUserWithUnusablePasswordAndQueuesWelcome() {
@@ -134,6 +138,8 @@ class UserAdminServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
         service.update(userId, new UpdateUserRequest("Ana Souza", Role.INSTRUCTOR, true, null, null), UUID.randomUUID());
+        verify(auditLog).recordUser(AuditAction.USER_UPDATED, user.getId(),
+                "Alterou: nome, perfil (Aluno → Instrutor)");
 
         verify(refreshTokenService, never()).revokeAll(any());
     }

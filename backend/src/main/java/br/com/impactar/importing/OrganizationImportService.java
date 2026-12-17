@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.importing.dto.ImportPreview;
 import br.com.impactar.importing.dto.ImportSummary;
 import br.com.impactar.importing.dto.OrganizationImportResult;
@@ -27,11 +29,14 @@ public class OrganizationImportService {
 
     private final RegionalDirectorateRepository directorateRepository;
     private final SchoolRepository schoolRepository;
+    private final AuditLog auditLog;
 
     public OrganizationImportService(RegionalDirectorateRepository directorateRepository,
-                                     SchoolRepository schoolRepository) {
+                                     SchoolRepository schoolRepository,
+                                     AuditLog auditLog) {
         this.directorateRepository = directorateRepository;
         this.schoolRepository = schoolRepository;
+        this.auditLog = auditLog;
     }
 
     public static byte[] template() {
@@ -70,6 +75,10 @@ public class OrganizationImportService {
 
         log.info("Importação de estrutura confirmada: {} diretoria(s) e {} escola(s) criadas",
                 plan.newDirectorates().size(), schools.size());
+        if (plan.newDirectorates().size() + schools.size() > 0) {
+            auditLog.record(AuditAction.ORGANIZATION_IMPORTED, null, null,
+                    plan.newDirectorates().size() + " diretoria(s) e " + schools.size() + " escola(s) criadas");
+        }
         return new OrganizationImportResult(plan.newDirectorates().size(), schools.size());
     }
 

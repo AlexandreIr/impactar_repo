@@ -20,10 +20,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
-/** Permissões e SQL do painel com o contexto completo (usa o banco do DB_URL, só leitura). */
+/** Permissões e SQL do painel com o contexto completo (banco do DB_URL; o registro de auditoria da exportação é desfeito). */
 @SpringBootTest
+@Transactional
 class ReportRoutesTest {
 
     private static final String DASHBOARD = "/admin/dashboard";

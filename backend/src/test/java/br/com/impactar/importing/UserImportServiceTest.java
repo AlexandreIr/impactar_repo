@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.importing.dto.UserImportResult;
 import br.com.impactar.notification.MailProperties;
 import br.com.impactar.organization.RegionalDirectorate;
@@ -45,7 +46,8 @@ class UserImportServiceTest {
     private final UserAdminService userAdminService = mock(UserAdminService.class);
     private final MailProperties mailProperties = mock(MailProperties.class);
     private final UserImportService service = new UserImportService(
-            userRepository, directorateRepository, schoolRepository, userAdminService, mailProperties);
+            userRepository, directorateRepository, schoolRepository, userAdminService, mailProperties,
+            mock(AuditLog.class));
 
     private final School school = mock(School.class);
 

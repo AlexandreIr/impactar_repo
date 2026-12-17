@@ -20,9 +20,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditAction;
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.certificate.Certificate;
 import br.com.impactar.certificate.CertificateIssuer;
+import br.com.impactar.course.Course;
 import br.com.impactar.course.CourseAccessGuard;
 import br.com.impactar.learning.LearningService;
 import br.com.impactar.quiz.dto.QuizAttemptResponse;
@@ -33,6 +36,7 @@ import br.com.impactar.quiz.dto.QuizEditorResponse.Question;
 import br.com.impactar.quiz.dto.QuizStatus;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.user.Role;
+import br.com.impactar.user.User;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,8 +50,9 @@ class QuizServiceTest {
     private final CourseAccessGuard guard = mock(CourseAccessGuard.class);
     private final LearningService learningService = mock(LearningService.class);
     private final CertificateIssuer certificateIssuer = mock(CertificateIssuer.class);
+    private final AuditLog auditLog = mock(AuditLog.class);
     private final QuizService service = new QuizService(
-            store, guard, learningService, certificateIssuer, Clock.fixed(NOW, ZoneOffset.UTC));
+            store, guard, learningService, certificateIssuer, Clock.fixed(NOW, ZoneOffset.UTC), auditLog);
 
     private final CurrentUser ana = new CurrentUser(UUID.randomUUID(), Role.STUDENT);
     private final UUID courseId = UUID.randomUUID();
@@ -66,6 +71,8 @@ class QuizServiceTest {
 
     @BeforeEach
     void setUp() {
+        User instructor = new User("Instrutora", "instrutora@impactar.com.br", "hash", Role.INSTRUCTOR);
+        when(guard.course(courseId, ana)).thenReturn(new Course(instructor, "Didática", null, null, 10));
         when(store.find(courseId)).thenReturn(Optional.of(
                 new QuizEditorResponse(true, 70, List.of(first, second))));
         when(store.status(ana.id(), courseId)).thenReturn(Optional.of(new QuizStatus(70, 2, null, 0, false)));
@@ -166,6 +173,8 @@ class QuizServiceTest {
         service.save(courseId, new QuizEditorRequest(true, 80, same), ana);
         verify(store).saveSettings(courseId, true, 80, NOW);
         verify(store, never()).replaceQuestions(any(), any());
+        verify(auditLog).record(AuditAction.QUIZ_CHANGED, courseId, "Didática",
+                "Ativa; nota mínima 80%; 2 questão(ões)");
 
         List<QuizEditorRequest.Question> edited = List.of(draft("2 + 2?", true, false));
         service.save(courseId, new QuizEditorRequest(true, 80, edited), ana);

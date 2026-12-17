@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.certificate.CertificateIssuer;
 import br.com.impactar.notice.NoticeKind;
@@ -50,8 +51,9 @@ class TrailAssignmentServiceTest {
     private final TrailAssignmentStore store = mock(TrailAssignmentStore.class);
     private final NoticeService noticeService = mock(NoticeService.class);
     private final CertificateIssuer certificateIssuer = mock(CertificateIssuer.class);
+    private final AuditLog auditLog = mock(AuditLog.class);
     private final TrailAssignmentService service = new TrailAssignmentService(
-            trailRepository, store, noticeService, certificateIssuer, Clock.fixed(NOW, ZoneOffset.UTC));
+            trailRepository, store, noticeService, certificateIssuer, Clock.fixed(NOW, ZoneOffset.UTC), auditLog);
 
     private final CurrentUser admin = new CurrentUser(UUID.randomUUID(), Role.ADMIN);
     private final UUID trailId = UUID.randomUUID();

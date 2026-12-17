@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
+import br.com.impactar.audit.AuditLog;
 import br.com.impactar.report.dto.DashboardResponse;
 import br.com.impactar.report.dto.DashboardResponse.CertificateStats;
 import br.com.impactar.report.dto.DashboardResponse.UserStats;
@@ -32,7 +33,8 @@ class ReportServiceTest {
     private static final ReportFilter ALL = new ReportFilter(null, null, null);
 
     private final ReportStore store = mock(ReportStore.class);
-    private final ReportService service = new ReportService(store, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final ReportService service = new ReportService(
+            store, Clock.fixed(NOW, ZoneOffset.UTC), mock(AuditLog.class));
 
     @Test
     void dashboardUsesTheSaoPauloDateAndTheChosenPeriod() {
