@@ -104,11 +104,12 @@ public class TrailAssignmentStore {
                      where tc.trail_id = :trailId
                        and not exists (select 1 from certificates cc
                                         where cc.user_id = u.id and cc.course_id = c.id)
-                       and (select count(*) = 0 or count(*) > count(lp.completed_at)
-                              from modules m
-                              join lessons l on l.module_id = m.id
-                              left join lesson_progress lp on lp.lesson_id = l.id and lp.user_id = u.id
-                             where m.course_id = c.id)
+                       and (quiz_pending(u.id, c.id)
+                            or (select count(*) = 0 or count(*) > count(lp.completed_at)
+                                  from modules m
+                                  join lessons l on l.module_id = m.id
+                                  left join lesson_progress lp on lp.lesson_id = l.id and lp.user_id = u.id
+                                 where m.course_id = c.id))
                    )
             """;
 
@@ -120,7 +121,7 @@ public class TrailAssignmentStore {
                and assigned_at is not null
             """;
 
-    /** Concluída = 100% das aulas dos cursos publicados ou certificado da trilha emitido. */
+    /** Concluída = certificado da trilha, ou 100% das aulas dos cursos publicados e nenhuma avaliação pendente. */
     private static final String ASSIGNED_CTE = """
             with trail_lessons as (
                 select l.id
@@ -157,7 +158,13 @@ public class TrailAssignmentStore {
             ),
             situated as (
                 select assigned.*,
-                       case when certified or (total_lessons > 0 and completed_lessons >= total_lessons)
+                       case when certified
+                                 or (total_lessons > 0 and completed_lessons >= total_lessons
+                                     and not exists (select 1
+                                                       from trail_courses tc
+                                                       join courses c on c.id = tc.course_id and c.is_published
+                                                      where tc.trail_id = :trailId
+                                                        and quiz_pending(assigned.user_id, c.id)))
                                  then 'CONCLUIDA'
                             when due_date < :today then 'ATRASADA'
                             else 'EM_DIA'

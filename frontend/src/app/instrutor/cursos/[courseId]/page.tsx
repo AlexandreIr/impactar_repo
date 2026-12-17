@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { ClipboardCheck, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
@@ -12,7 +13,7 @@ import { CourseFormDialog } from "@/components/instructor/course-form-dialog";
 import { LessonFormDialog } from "@/components/instructor/lesson-form-dialog";
 import { ModuleSection } from "@/components/instructor/module-section";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/api";
@@ -156,6 +157,12 @@ export default function CourseEditorPage() {
                 <Button size="sm" variant={course.published ? "outline" : "default"} onClick={togglePublish}>
                   {course.published ? "Despublicar" : "Publicar"}
                 </Button>
+                <Link
+                  href={`/instrutor/cursos/${course.id}/avaliacao`}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <ClipboardCheck className="size-4" /> Avaliação
+                </Link>
                 {!course.published && (
                   <Button size="sm" variant="ghost" className="text-destructive" onClick={confirmDeleteCourse}>
                     Excluir

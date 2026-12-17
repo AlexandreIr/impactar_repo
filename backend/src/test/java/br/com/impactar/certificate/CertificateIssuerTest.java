@@ -21,6 +21,7 @@ import br.com.impactar.course.CourseRepository;
 import br.com.impactar.learning.EnrollmentRepository;
 import br.com.impactar.learning.ProgressCalculator;
 import br.com.impactar.learning.ProgressInfo;
+import br.com.impactar.quiz.QuizStore;
 import br.com.impactar.trail.Trail;
 import br.com.impactar.trail.TrailCourse;
 import br.com.impactar.trail.TrailEnrollmentRepository;
@@ -42,10 +43,11 @@ class CertificateIssuerTest {
     private final TrailRepository trailRepository = mock(TrailRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final ProgressCalculator progressCalculator = mock(ProgressCalculator.class);
+    private final QuizStore quizStore = mock(QuizStore.class);
 
     private final CertificateIssuer issuer = new CertificateIssuer(
             certificateRepository, new CertificateCodeGenerator(), enrollmentRepository, trailEnrollmentRepository,
-            courseRepository, trailRepository, userRepository, progressCalculator);
+            courseRepository, trailRepository, userRepository, progressCalculator, quizStore);
 
     private final UUID userId = UUID.randomUUID();
     private User instructor;
@@ -137,6 +139,19 @@ class CertificateIssuerTest {
 
         assertEquals(1, issued.size());
         assertEquals(Certificate.Kind.TRAIL, issued.getFirst().getKind());
+    }
+
+    @Test
+    void waitsForTheQuizEvenWithAllLessonsCompleted() {
+        Course course = course("Didática", 20);
+        enroll(course);
+        progress(Map.of(course.getId(), ProgressInfo.of(5, 5)));
+        when(quizStore.pendingCourseIds(eq(userId), anyCollection())).thenReturn(Set.of(course.getId()));
+
+        assertTrue(issuer.issuePending(userId).isEmpty());
+
+        when(quizStore.pendingCourseIds(eq(userId), anyCollection())).thenReturn(Set.of());
+        assertEquals(1, issuer.issuePending(userId).size());
     }
 
     private Course course(String title, Integer hours) {

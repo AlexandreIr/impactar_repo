@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, Circle, PlayCircle } from "lucide-react";
+import { CheckCircle2, Circle, ClipboardCheck, PlayCircle } from "lucide-react";
 
 import { ProgressBar } from "@/components/learning/progress-bar";
 import { cn } from "@/lib/utils";
@@ -70,6 +70,34 @@ export function LessonOutline({ course, currentLessonId, linkLessons }: LessonOu
           </ul>
         </div>
       ))}
+
+      {course.quiz && <QuizRow course={course} linked={linkLessons} />}
+    </div>
+  );
+}
+
+/** Avaliação final: vira link quando todas as aulas foram concluídas. */
+function QuizRow({ course, linked }: { course: StudentCourse; linked: boolean }) {
+  const passed = course.quiz?.passed ?? false;
+  const ready = linked && (passed || course.progress.percent === 100);
+  const Icon = passed ? CheckCircle2 : ClipboardCheck;
+  const className = "flex min-h-10 items-center gap-2 rounded-md px-2 py-1.5 text-sm md:min-h-0";
+  const content = (
+    <>
+      <Icon className={cn("size-4 shrink-0", passed ? "text-primary" : "text-muted-foreground")} />
+      Avaliação final
+    </>
+  );
+
+  return (
+    <div className="border-t pt-3">
+      {ready ? (
+        <Link href={`/cursos/${course.id}/avaliacao`} className={cn(className, "hover:bg-muted/60")}>
+          {content}
+        </Link>
+      ) : (
+        <div className={cn(className, "text-muted-foreground")}>{content}</div>
+      )}
     </div>
   );
 }

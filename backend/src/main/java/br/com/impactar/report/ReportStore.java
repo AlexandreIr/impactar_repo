@@ -48,8 +48,8 @@ public class ReportStore {
             """;
 
     /**
-     * Uma linha por aluno e trilha publicada. Concluída = certificado da trilha ou 100% das aulas
-     * dos cursos publicados (mesma regra do TrailAssignmentStore). Iniciada = abriu alguma aula.
+     * Uma linha por aluno e trilha publicada. Concluída = certificado da trilha, ou 100% das aulas
+     * dos cursos publicados e nenhuma avaliação pendente (mesma regra do TrailAssignmentStore). Iniciada = abriu alguma aula.
      */
     private static final String PROGRESS_CTE = STUDENTS_CTE + """
             , filtered_trails as (
@@ -85,7 +85,12 @@ public class ReportStore {
                        done.last_completed_at,
                        cert.issued_at              as certified_at,
                        cert.issued_at is not null
-                           or (totals.lessons > 0 and done.lessons >= totals.lessons) as concluded
+                           or (totals.lessons > 0 and done.lessons >= totals.lessons
+                               and not exists (select 1
+                                                 from trail_courses tc
+                                                 join courses c on c.id = tc.course_id and c.is_published
+                                                where tc.trail_id = te.trail_id
+                                                  and quiz_pending(te.user_id, c.id))) as concluded
                   from trail_enrollments te
                   join students on students.id = te.user_id
                   join filtered_trails t on t.id = te.trail_id

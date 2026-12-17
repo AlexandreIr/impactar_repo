@@ -37,7 +37,7 @@ public class PrerequisiteStore {
 
     /**
      * Pré-requisitos publicados que o aluno ainda não concluiu, para vários cursos de uma vez.
-     * Concluído = certificado do curso ou nenhuma aula pendente. Curso exigido sem aulas não trava ninguém.
+     * Concluído = certificado do curso, ou nenhuma aula pendente e avaliação aprovada (quiz_pending, V16). Curso exigido sem aulas não trava ninguém.
      * Quem já concluiu o próprio curso não é bloqueado por pré-requisito adicionado depois.
      */
     private static final String MISSING_SQL = """
@@ -54,10 +54,12 @@ public class PrerequisiteStore {
                                         where course_id in (:courseIds))
             ),
             pending as (
-                select course_id from lesson_status group by course_id having not bool_and(done)
+                select course_id from lesson_status group by course_id
+                having not bool_and(done) or quiz_pending(:userId, course_id)
             ),
             finished as (
-                select course_id from lesson_status group by course_id having bool_and(done)
+                select course_id from lesson_status group by course_id
+                having bool_and(done) and not quiz_pending(:userId, course_id)
                  union
                 select course_id from certified
             )
@@ -81,7 +83,7 @@ public class PrerequisiteStore {
 
     /**
      * Aula nova em curso já concluído (D14): entra como concluída para quem tinha 100% das outras aulas
-     * ou o certificado. updated_at = nunca vista, para não virar a "última aula" do aluno na retomada.
+     * (e a avaliação aprovada, se houver) ou o certificado. updated_at = nunca vista, para não virar a "última aula" do aluno na retomada.
      */
     private static final String COMPLETE_NEW_LESSON_SQL = """
             insert into lesson_progress (user_id, lesson_id, completed_at, updated_at)
@@ -99,6 +101,7 @@ public class PrerequisiteStore {
                                          from lessons l2
                                          join modules m2 on m2.id = l2.module_id
                                         where m2.course_id = :courseId and l2.id <> :lessonId)
+                       and not quiz_pending(lp.user_id, :courseId)
                      union
                     select c.user_id
                       from certificates c

@@ -26,6 +26,7 @@ import br.com.impactar.course.LessonRepository;
 import br.com.impactar.learning.dto.ContinueLearningResponse;
 import br.com.impactar.prerequisite.PrerequisiteService;
 import br.com.impactar.prerequisite.dto.CourseRef;
+import br.com.impactar.quiz.QuizStore;
 import br.com.impactar.trail.TrailEnrollmentRepository;
 import br.com.impactar.trail.TrailRepository;
 import br.com.impactar.user.Role;
@@ -49,7 +50,8 @@ class LearningServiceResumeTest {
     private final LearningService service = new LearningService(
             courseRepository, mock(LessonRepository.class), enrollmentRepository, progressRepository,
             trailRepository, trailEnrollmentRepository, progressCalculator,
-            mock(CertificateIssuer.class), certificateRepository, prerequisiteService, Clock.systemUTC());
+            mock(CertificateIssuer.class), certificateRepository, prerequisiteService,
+            mock(QuizStore.class), Clock.systemUTC());
 
     private final CurrentUser ana = new CurrentUser(UUID.randomUUID(), Role.STUDENT);
     private final User instructor = new User("Instrutora", "instrutora@impactar.com.br", "hash", Role.INSTRUCTOR);

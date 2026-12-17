@@ -32,6 +32,7 @@ import br.com.impactar.learning.dto.TrailAssignmentInfo;
 import br.com.impactar.learning.dto.TrailCardResponse;
 import br.com.impactar.prerequisite.PrerequisiteService;
 import br.com.impactar.prerequisite.dto.CourseRef;
+import br.com.impactar.quiz.QuizStore;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.trail.Trail;
 import br.com.impactar.trail.TrailCourse;
@@ -62,6 +63,7 @@ public class LearningService {
     private final CertificateIssuer certificateIssuer;
     private final CertificateRepository certificateRepository;
     private final PrerequisiteService prerequisiteService;
+    private final QuizStore quizStore;
     private final Clock clock;
 
     public LearningService(CourseRepository courseRepository,
@@ -74,6 +76,7 @@ public class LearningService {
                            CertificateIssuer certificateIssuer,
                            CertificateRepository certificateRepository,
                            PrerequisiteService prerequisiteService,
+                           QuizStore quizStore,
                            Clock clock) {
         this.courseRepository = courseRepository;
         this.lessonRepository = lessonRepository;
@@ -85,6 +88,7 @@ public class LearningService {
         this.certificateIssuer = certificateIssuer;
         this.certificateRepository = certificateRepository;
         this.prerequisiteService = prerequisiteService;
+        this.quizStore = quizStore;
         this.clock = clock;
     }
 
@@ -99,13 +103,15 @@ public class LearningService {
         Map<UUID, List<CourseRef>> missing = prerequisiteService.missing(
                 user.id(), courses.stream().map(Course::getId).toList());
         Set<UUID> certifiedCourseIds = certificateRepository.findCertifiedCourseIds(user.id());
+        Set<UUID> quizPending = quizStore.pendingCourseIds(user.id(), courses.stream().map(Course::getId).toList());
 
         List<CourseCardResponse> myCourses = new ArrayList<>();
         List<CourseCardResponse> availableCourses = new ArrayList<>();
         for (Course course : courses) {
             boolean enrolled = enrolledCourseIds.contains(course.getId());
             CourseCardResponse card = CourseCardResponse.from(course, enrolled, progress.get(course.getId()),
-                    certifiedCourseIds.contains(course.getId()), missing.getOrDefault(course.getId(), List.of()));
+                    certifiedCourseIds.contains(course.getId()),
+                    quizPending.contains(course.getId()), missing.getOrDefault(course.getId(), List.of()));
             (enrolled ? myCourses : availableCourses).add(card);
         }
 
@@ -116,7 +122,7 @@ public class LearningService {
         List<TrailCardResponse> availableTrails = new ArrayList<>();
         for (Trail trail : trailRepository.findByPublishedTrueOrderByTitleAsc()) {
             TrailEnrollment enrollment = trailEnrollments.get(trail.getId());
-            TrailCardResponse card = trailCard(trail, enrollment, progress, certifiedTrailIds);
+            TrailCardResponse card = trailCard(trail, enrollment, progress, certifiedTrailIds, quizPending);
             (enrollment != null ? myTrails : availableTrails).add(card);
         }
 
@@ -166,7 +172,8 @@ public class LearningService {
                 resume,
                 modules,
                 !missing.isEmpty(),
-                missing);
+                missing,
+                quizStore.status(user.id(), courseId).orElse(null));
     }
 
     @Transactional
@@ -241,11 +248,13 @@ public class LearningService {
         Map<UUID, List<CourseRef>> missing = prerequisiteService.missing(
                 user.id(), courses.stream().map(Course::getId).toList());
         Set<UUID> certifiedCourseIds = certificateRepository.findCertifiedCourseIds(user.id());
+        Set<UUID> quizPending = quizStore.pendingCourseIds(user.id(), courses.stream().map(Course::getId).toList());
 
         List<CourseCardResponse> cards = courses.stream()
                 .map(course -> CourseCardResponse.from(
                         course, enrolledCourseIds.contains(course.getId()), progress.get(course.getId()),
-                        certifiedCourseIds.contains(course.getId()), missing.getOrDefault(course.getId(), List.of())))
+                        certifiedCourseIds.contains(course.getId()),
+                        quizPending.contains(course.getId()), missing.getOrDefault(course.getId(), List.of())))
                 .toList();
 
         TrailEnrollment enrollment = trailEnrollmentRepository.findByUserIdAndTrail_Id(user.id(), trailId).orElse(null);
@@ -259,7 +268,8 @@ public class LearningService {
                 workloadHours(courses),
                 enrollment != null,
                 trailProgress,
-                assignmentInfo(enrollment, trailProgress, certificateRepository.findCertifiedTrailIds(user.id())),
+                assignmentInfo(enrollment, trailProgress, certificateRepository.findCertifiedTrailIds(user.id()),
+                        quizPending),
                 cards);
     }
 
@@ -315,11 +325,12 @@ public class LearningService {
         List<Lesson> ordered = ResumeResolver.orderedLessons(course);
         int position = indexOf(ordered, lesson.getId());
         UUID next = position >= 0 && position < ordered.size() - 1 ? ordered.get(position + 1).getId() : null;
-        return new CompletionResponse(completed, courseProgress, next, certificateIssued);
+        boolean quizPending = !quizStore.pendingCourseIds(user.id(), List.of(course.getId())).isEmpty();
+        return new CompletionResponse(completed, courseProgress, next, certificateIssued, quizPending);
     }
 
     private TrailCardResponse trailCard(Trail trail, TrailEnrollment enrollment, Map<UUID, ProgressInfo> progress,
-                                        Set<UUID> certifiedTrailIds) {
+                                        Set<UUID> certifiedTrailIds, Set<UUID> quizPending) {
         List<Course> courses = publishedCourses(trail);
         ProgressInfo trailProgress = ProgressInfo.sum(courses.stream()
                 .map(course -> progress.getOrDefault(course.getId(), ProgressInfo.EMPTY))
@@ -327,16 +338,22 @@ public class LearningService {
         return new TrailCardResponse(
                 trail.getId(), trail.getTitle(), trail.getDescription(), trail.getThumbnailUrl(),
                 courses.size(), workloadHours(courses), enrollment != null, trailProgress,
-                assignmentInfo(enrollment, trailProgress, certifiedTrailIds));
+                assignmentInfo(enrollment, trailProgress, certifiedTrailIds, quizPending));
     }
 
-    /** null = não matriculado ou trilha não obrigatória. Concluída = 100% das aulas ou certificado emitido. */
+    /**
+     * null = não matriculado ou trilha não obrigatória.
+     * Concluída = certificado emitido, ou 100% das aulas e nenhuma avaliação pendente.
+     */
     private TrailAssignmentInfo assignmentInfo(TrailEnrollment enrollment, ProgressInfo progress,
-                                               Set<UUID> certifiedTrailIds) {
+                                               Set<UUID> certifiedTrailIds, Set<UUID> quizPending) {
         if (enrollment == null || !enrollment.isMandatory()) {
             return null;
         }
-        boolean completed = progress.isComplete() || certifiedTrailIds.contains(enrollment.getTrail().getId());
+        Trail trail = enrollment.getTrail();
+        boolean completed = certifiedTrailIds.contains(trail.getId())
+                || (progress.isComplete()
+                        && publishedCourses(trail).stream().noneMatch(course -> quizPending.contains(course.getId())));
         return new TrailAssignmentInfo(enrollment.getDueDate(),
                 AssignmentStatus.of(completed, enrollment.getDueDate(), AssignmentStatus.today(clock)));
     }
@@ -386,6 +403,25 @@ public class LearningService {
         if (!canSee(course, user)) {
             throw ApiException.notFound("Aula não encontrada.");
         }
+        requireEnrolledAndUnlocked(course, user);
+        return lesson;
+    }
+
+    /** Avaliação final (S4-03): mesmo acesso das aulas e todas elas concluídas (ou certificado já emitido). */
+    @Transactional(readOnly = true)
+    public Course courseReadyForQuiz(UUID courseId, CurrentUser user) {
+        Course course = visibleCourse(courseId, user);
+        requireEnrolledAndUnlocked(course, user);
+        boolean lessonsDone = progressCalculator.forCourses(user.id(), List.of(courseId))
+                .getOrDefault(courseId, ProgressInfo.EMPTY)
+                .isComplete();
+        if (!lessonsDone && !certificateRepository.findCertifiedCourseIds(user.id()).contains(courseId)) {
+            throw ApiException.forbidden("Conclua todas as aulas para fazer a avaliação.");
+        }
+        return course;
+    }
+
+    private void requireEnrolledAndUnlocked(Course course, CurrentUser user) {
         if (!enrollmentRepository.existsByUserIdAndCourse_Id(user.id(), course.getId())) {
             throw ApiException.forbidden("Matricule-se no curso para acessar as aulas.");
         }
@@ -393,7 +429,6 @@ public class LearningService {
         if (!missing.isEmpty()) {
             throw ApiException.forbidden(PrerequisiteService.message(missing));
         }
-        return lesson;
     }
 
     private static boolean canSee(Course course, CurrentUser user) {

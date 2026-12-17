@@ -82,6 +82,10 @@ export default function LessonPlayerPage() {
           toast.success("Parabéns! Seu certificado foi emitido.", {
             action: { label: "Ver certificados", onClick: () => router.push("/certificados") },
           });
+        } else if (result.courseProgress.percent === 100 && result.quizPending) {
+          toast.success("Aulas concluídas! Falta a avaliação final.", {
+            action: { label: "Fazer avaliação", onClick: () => router.push(`/cursos/${current.courseId}/avaliacao`) },
+          });
         } else if (result.courseProgress.percent === 100) {
           toast.success("Parabéns! Você concluiu o curso.");
         } else if (result.nextLessonId) {

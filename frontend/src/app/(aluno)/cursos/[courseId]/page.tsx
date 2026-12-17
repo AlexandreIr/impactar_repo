@@ -11,6 +11,7 @@ import { LinkifiedText } from "@/components/learning/linkified-text";
 import { MissingPrerequisites } from "@/components/learning/missing-prerequisites";
 import { ResumeActions, ResumeSummary } from "@/components/learning/resume-actions";
 import { Thumbnail } from "@/components/learning/thumbnail";
+import { QuizSummaryCard } from "@/components/quiz/quiz-summary-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getErrorMessage } from "@/lib/api";
@@ -104,6 +105,8 @@ export default function StudentCoursePage() {
                 {enrolling ? "Matriculando..." : path ? "Matricular-se" : "Curso sem aulas"}
               </Button>
             )}
+
+            <QuizSummaryCard course={course} />
 
             {course.description && <LinkifiedText text={course.description} />}
           </div>

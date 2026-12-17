@@ -25,6 +25,7 @@ import br.com.impactar.course.LessonRepository;
 import br.com.impactar.learning.dto.StudentCourseResponse;
 import br.com.impactar.prerequisite.PrerequisiteService;
 import br.com.impactar.prerequisite.dto.CourseRef;
+import br.com.impactar.quiz.QuizStore;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.trail.TrailEnrollmentRepository;
 import br.com.impactar.trail.TrailRepository;
@@ -47,7 +48,8 @@ class LearningServiceLockTest {
     private final LearningService service = new LearningService(
             courseRepository, lessonRepository, enrollmentRepository, progressRepository,
             mock(TrailRepository.class), mock(TrailEnrollmentRepository.class), mock(ProgressCalculator.class),
-            mock(CertificateIssuer.class), mock(CertificateRepository.class), prerequisiteService, Clock.systemUTC());
+            mock(CertificateIssuer.class), mock(CertificateRepository.class), prerequisiteService,
+            mock(QuizStore.class), Clock.systemUTC());
 
     private final CurrentUser ana = new CurrentUser(UUID.randomUUID(), Role.STUDENT);
     private final UUID courseId = UUID.randomUUID();

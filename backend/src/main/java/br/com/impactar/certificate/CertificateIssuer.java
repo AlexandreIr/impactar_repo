@@ -12,6 +12,7 @@ import br.com.impactar.course.CourseRepository;
 import br.com.impactar.learning.EnrollmentRepository;
 import br.com.impactar.learning.ProgressCalculator;
 import br.com.impactar.learning.ProgressInfo;
+import br.com.impactar.quiz.QuizStore;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.trail.Trail;
 import br.com.impactar.trail.TrailCourse;
@@ -24,10 +25,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Emissão automática de certificados (regra do MVP):
- *   Curso:  matriculado e 100% das aulas concluídas.
+ * Emissão automática de certificados:
+ *   Curso:  matriculado, 100% das aulas concluídas e aprovado na avaliação, se o curso tiver uma ativa (S4-03).
  *   Trilha: inscrito na trilha e todos os cursos publicados dela concluídos (ao menos 1):
- *           100% das aulas ou certificado do curso já emitido.
+ *           mesma regra do curso ou certificado do curso já emitido.
  * Idempotente: cada usuário recebe no máximo um certificado por curso e por trilha.
  */
 @Component
@@ -43,6 +44,7 @@ public class CertificateIssuer {
     private final TrailRepository trailRepository;
     private final UserRepository userRepository;
     private final ProgressCalculator progressCalculator;
+    private final QuizStore quizStore;
 
     public CertificateIssuer(CertificateRepository certificateRepository,
                              CertificateCodeGenerator codeGenerator,
@@ -51,7 +53,8 @@ public class CertificateIssuer {
                              CourseRepository courseRepository,
                              TrailRepository trailRepository,
                              UserRepository userRepository,
-                             ProgressCalculator progressCalculator) {
+                             ProgressCalculator progressCalculator,
+                             QuizStore quizStore) {
         this.certificateRepository = certificateRepository;
         this.codeGenerator = codeGenerator;
         this.enrollmentRepository = enrollmentRepository;
@@ -60,6 +63,7 @@ public class CertificateIssuer {
         this.trailRepository = trailRepository;
         this.userRepository = userRepository;
         this.progressCalculator = progressCalculator;
+        this.quizStore = quizStore;
     }
 
     /** Emite os certificados que o usuário já conquistou e ainda não tem. Retorna os novos. */
@@ -74,13 +78,14 @@ public class CertificateIssuer {
         Set<UUID> courseIdsToCheck = new HashSet<>(enrolledCourseIds);
         trails.forEach(trail -> publishedCourses(trail).forEach(course -> courseIdsToCheck.add(course.getId())));
         Map<UUID, ProgressInfo> progress = progressCalculator.forCourses(userId, courseIdsToCheck);
+        Set<UUID> quizPending = quizStore.pendingCourseIds(userId, courseIdsToCheck);
 
         Set<UUID> certifiedCourses = certificateRepository.findCertifiedCourseIds(userId);
         Set<UUID> certifiedTrails = certificateRepository.findCertifiedTrailIds(userId);
         List<Certificate> issued = new ArrayList<>();
 
         for (Course course : courseRepository.findAllById(enrolledCourseIds)) {
-            if (!certifiedCourses.contains(course.getId()) && isComplete(progress, course)) {
+            if (!certifiedCourses.contains(course.getId()) && isComplete(progress, quizPending, course)) {
                 issued.add(certificateRepository.save(Certificate.forCourse(
                         userId, course.getId(), uniqueCode(), user.getName(),
                         course.getTitle(), course.getWorkloadHours())
@@ -91,7 +96,7 @@ public class CertificateIssuer {
         for (Trail trail : trails) {
             List<Course> courses = publishedCourses(trail);
             boolean complete = !courses.isEmpty() && courses.stream().allMatch(
-                    course -> certifiedCourses.contains(course.getId()) || isComplete(progress, course));
+                    course -> certifiedCourses.contains(course.getId()) || isComplete(progress, quizPending, course));
             if (complete && !certifiedTrails.contains(trail.getId())) {
                 issued.add(certificateRepository.save(Certificate.forTrail(
                         userId, trail.getId(), uniqueCode(), user.getName(),
@@ -113,8 +118,9 @@ public class CertificateIssuer {
         throw new IllegalStateException("Não foi possível gerar um código de verificação único.");
     }
 
-    private static boolean isComplete(Map<UUID, ProgressInfo> progress, Course course) {
-        return progress.getOrDefault(course.getId(), ProgressInfo.EMPTY).isComplete();
+    private static boolean isComplete(Map<UUID, ProgressInfo> progress, Set<UUID> quizPending, Course course) {
+        return !quizPending.contains(course.getId())
+                && progress.getOrDefault(course.getId(), ProgressInfo.EMPTY).isComplete();
     }
 
     private static List<Course> publishedCourses(Trail trail) {

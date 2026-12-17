@@ -1,4 +1,5 @@
 import type { Material } from "@/types/course";
+import type { QuizStatus } from "@/types/quiz";
 import type { AssignmentStatus } from "@/types/trail";
 
 export interface ProgressInfo {
@@ -21,7 +22,7 @@ export interface CourseCard {
   instructorName: string;
   enrolled: boolean;
   progress: ProgressInfo;
-  /** 100% das aulas ou certificado emitido. */
+  /** Certificado emitido, ou 100% das aulas e nenhuma avaliação pendente. */
   completed: boolean;
   /** Faltam pré-requisitos. */
   locked: boolean;
@@ -106,6 +107,8 @@ export interface StudentCourse {
   /** Faltam pré-requisitos: matrícula e aulas bloqueadas. */
   locked: boolean;
   missingPrerequisites: CourseRef[];
+  /** null = curso sem avaliação ativa. */
+  quiz: QuizStatus | null;
 }
 
 export interface LessonPlayer {
@@ -128,6 +131,8 @@ export interface Completion {
   courseProgress: ProgressInfo;
   nextLessonId: string | null;
   certificateIssued: boolean;
+  /** Falta ser aprovado na avaliação do curso. */
+  quizPending: boolean;
 }
 
 export interface StudentTrail {

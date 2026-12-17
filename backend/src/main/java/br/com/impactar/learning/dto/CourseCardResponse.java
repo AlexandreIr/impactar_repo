@@ -8,7 +8,8 @@ import br.com.impactar.learning.ProgressInfo;
 import br.com.impactar.prerequisite.dto.CourseRef;
 
 /**
- * completed = 100% das aulas ou certificado emitido, por qualquer caminho (avulso ou outra trilha).
+ * completed = certificado emitido, ou 100% das aulas sem avaliação pendente, por qualquer caminho
+ * (avulso ou outra trilha).
  * locked = faltam pré-requisitos (missingPrerequisites).
  */
 public record CourseCardResponse(
@@ -26,7 +27,8 @@ public record CourseCardResponse(
 ) {
 
     public static CourseCardResponse from(Course course, boolean enrolled, ProgressInfo progress,
-                                          boolean certified, List<CourseRef> missing) {
+                                          boolean certified, boolean quizPending,
+                                          List<CourseRef> missing) {
         ProgressInfo current = progress == null ? ProgressInfo.EMPTY : progress;
         return new CourseCardResponse(
                 course.getId(),
@@ -37,7 +39,7 @@ public record CourseCardResponse(
                 course.getInstructor().getName(),
                 enrolled,
                 current,
-                certified || current.isComplete(),
+                certified || (current.isComplete() && !quizPending),
                 !missing.isEmpty(),
                 missing);
     }
