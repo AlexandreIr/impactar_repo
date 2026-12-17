@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Limites das rotas públicas de autenticação (S1-08).
+ * Limites das rotas públicas: autenticação (S1-08) e cadastro por convite (S3-04).
  *
  * Por IP: folgados, porque professores de uma mesma escola saem pelo mesmo IP (NAT).
  * Por e-mail: estritos; é a proteção principal contra força bruta.
@@ -21,7 +21,13 @@ public record RateLimitProperties(
         @DefaultValue("30/1h") Limit forgotPasswordPerIp,
         @DefaultValue("3/1h") Limit forgotPasswordPerEmail,
         @DefaultValue("30/1h") Limit resetPasswordPerIp,
-        @DefaultValue("120/1m") Limit refreshPerIp
+        @DefaultValue("120/1m") Limit refreshPerIp,
+        @DefaultValue("20/1h") Limit signupPerIp,
+        @DefaultValue("3/1h") Limit signupPerEmail,
+        @DefaultValue("30/1h") Limit signupConfirmPerIp,
+        @DefaultValue("60/1m") Limit invitePerIp,
+        /** Busca de escola enquanto digita: várias consultas por pessoa. */
+        @DefaultValue("240/1m") Limit inviteSchoolsPerIp
 ) {
 
     /**

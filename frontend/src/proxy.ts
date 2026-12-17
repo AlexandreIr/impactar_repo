@@ -13,7 +13,7 @@ import {
 import type { SessionPayload } from "@/types/auth";
 
 /** Páginas acessíveis com ou sem login. */
-const PUBLIC_PATHS = ["/validar", "/esqueci-senha", "/redefinir-senha"];
+const PUBLIC_PATHS = ["/validar", "/esqueci-senha", "/redefinir-senha", "/convite"];
 
 /** Backend (mesma variável do next.config.ts). */
 const API_URL = process.env.API_URL ?? "http://localhost:8080";

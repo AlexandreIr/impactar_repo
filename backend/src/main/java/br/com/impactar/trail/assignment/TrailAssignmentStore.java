@@ -15,6 +15,7 @@ import java.util.UUID;
 import javax.sql.DataSource;
 
 import br.com.impactar.learning.ProgressInfo;
+import br.com.impactar.shared.Text;
 import br.com.impactar.trail.assignment.dto.AssignmentResponse;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -235,10 +236,8 @@ public class TrailAssignmentStore {
 
     private static MapSqlParameterSource listParams(UUID trailId, String search, AssignmentStatus status,
                                                     LocalDate today) {
-        // Curingas do LIKE digitados pelo usuário viram texto comum
-        String escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
         return new MapSqlParameterSource("trailId", trailId)
-                .addValue("search", "%" + escaped + "%")
+                .addValue("search", "%" + Text.escapeLike(search) + "%")
                 .addValue("status", status == null ? null : status.name())
                 .addValue("today", today);
     }

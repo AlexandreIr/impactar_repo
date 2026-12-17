@@ -20,7 +20,9 @@ class RateLimitFilterTest {
         return new RateLimitProperties(true, strategy,
                 Limit.parse("3/1m"), Limit.parse("5/15m"),
                 Limit.parse("2/1h"), Limit.parse("3/1h"),
-                Limit.parse("2/1h"), Limit.parse("4/1m"));
+                Limit.parse("2/1h"), Limit.parse("4/1m"),
+                Limit.parse("2/1h"), Limit.parse("3/1h"), Limit.parse("2/1h"),
+                Limit.parse("3/1m"), Limit.parse("5/1m"));
     }
 
     private final RateLimitFilter filter = new RateLimitFilter(
@@ -32,6 +34,13 @@ class RateLimitFilterTest {
         if (forwardedFor != null) {
             request.addHeader("X-Forwarded-For", forwardedFor);
         }
+        return request;
+    }
+
+    private static MockHttpServletRequest get(String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api" + path);
+        request.setContextPath("/api");
+        request.addHeader("X-Forwarded-For", "200.1.1.1");
         return request;
     }
 
@@ -70,6 +79,35 @@ class RateLimitFilterTest {
         assertEquals(200, run(post("/auth/reset-password", "200.1.1.1")).getStatus());
 
         assertEquals(429, run(post("/auth/reset-password/validate", "200.1.1.1")).getStatus());
+    }
+
+    @Test
+    void inviteRoutesHaveSeparateLimitsSharedByEveryToken() throws Exception {
+        assertEquals(200, run(post("/public/invites/aaa/signup", "200.1.1.1")).getStatus());
+        assertEquals(200, run(post("/public/invites/bbb/signup", "200.1.1.1")).getStatus());
+        assertEquals(429, run(post("/public/invites/ccc/signup", "200.1.1.1")).getStatus());
+
+        for (int i = 0; i < 3; i++) {
+            assertEquals(200, run(get("/public/invites/token" + i)).getStatus());
+        }
+        assertEquals(429, run(get("/public/invites/outro")).getStatus());
+
+        for (int i = 0; i < 5; i++) {
+            assertEquals(200, run(get("/public/invites/aaa/schools")).getStatus());
+        }
+        assertEquals(429, run(get("/public/invites/aaa/schools")).getStatus());
+
+        assertEquals(200, run(post("/public/signup/confirm", "200.1.1.1")).getStatus());
+        assertEquals(200, run(post("/public/signup/confirm", "200.1.1.1")).getStatus());
+        assertEquals(429, run(post("/public/signup/confirm", "200.1.1.1")).getStatus());
+    }
+
+    @Test
+    void encodedPathDoesNotEscapeTheLimit() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            run(post("/auth/login", "200.1.1.1"));
+        }
+        assertEquals(429, run(post("/auth/lo%67in", "200.1.1.1")).getStatus());
     }
 
     @Test

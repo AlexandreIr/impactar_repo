@@ -72,6 +72,11 @@ app:
     forgot-password-per-email: 3/1h
     reset-password-per-ip: 30/1h               # inclui /reset-password/validate
     refresh-per-ip: 120/1m
+    signup-per-ip: 20/1h                       # cadastro por convite (S3-04)
+    signup-per-email: 3/1h
+    signup-confirm-per-ip: 30/1h
+    invite-per-ip: 60/1m
+    invite-schools-per-ip: 240/1m              # busca de escola enquanto digita
 
   mail:
     from-name: impactar

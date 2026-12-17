@@ -23,6 +23,17 @@ class PrivacyScrubberTest {
     }
 
     @Test
+    void masksInviteTokenInThePath() {
+        String token = "Zk3-".repeat(10) + "abc";
+
+        assertEquals("GET /api/public/invites/[Filtered]/schools",
+                PrivacyScrubber.scrub("GET /api/public/invites/" + token + "/schools"));
+        assertEquals("https://impactar.com.br/convite/[Filtered]",
+                PrivacyScrubber.scrub("https://impactar.com.br/convite/" + token));
+        assertEquals("/convite/confirmar", PrivacyScrubber.scrub("/convite/confirmar"));
+    }
+
+    @Test
     void keepsOrdinaryTextAndNulls() {
         assertEquals("Curso 123 publicado", PrivacyScrubber.scrub("Curso 123 publicado"));
         assertNull(PrivacyScrubber.scrub(null));

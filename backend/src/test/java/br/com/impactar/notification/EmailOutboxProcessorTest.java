@@ -37,7 +37,8 @@ class EmailOutboxProcessorTest {
     private final EmailContentProvider provider = new EmailContentProvider() {
         @Override
         public Set<EmailKind> kinds() {
-            return Set.of(EmailKind.CERTIFICATE, EmailKind.CREDENTIALS_RESET, EmailKind.CREDENTIALS_WELCOME);
+            return Set.of(EmailKind.CERTIFICATE, EmailKind.CREDENTIALS_RESET, EmailKind.CREDENTIALS_WELCOME,
+                    EmailKind.SIGNUP_CONFIRMATION);
         }
 
         @Override

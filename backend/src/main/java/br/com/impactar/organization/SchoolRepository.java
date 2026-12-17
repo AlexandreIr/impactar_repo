@@ -23,4 +23,14 @@ public interface SchoolRepository extends JpaRepository<School, UUID> {
             order by s.name
             """)
     List<SchoolRef> searchRefs(@Param("term") String term, Pageable pageable);
+
+    /** Mesma busca, só nas escolas de uma diretoria (convite por diretoria, S3-04). */
+    @Query("""
+            select new br.com.impactar.organization.SchoolRef(s.id, d.name, s.name)
+            from School s join s.directorate d
+            where d.id = :directorateId and lower(s.name) like concat('%', :term, '%')
+            order by s.name
+            """)
+    List<SchoolRef> searchRefsInDirectorate(@Param("directorateId") UUID directorateId, @Param("term") String term,
+                                            Pageable pageable);
 }

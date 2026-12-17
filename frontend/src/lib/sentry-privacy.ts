@@ -1,11 +1,12 @@
 /**
  * LGPD: o que sai para o Sentry passa por aqui (client, server e edge).
- * Mascara e-mails, JWTs e o token do link de redefinição de senha (?token=...),
+ * Mascara e-mails, JWTs, o token dos links (?token=...) e o do convite (/convite/{token}),
  * e remove cookies, corpo e headers da requisição.
  */
 
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
 const JWT = /eyJ[\w-]+\.[\w-]+\.[\w-]+/g;
+const INVITE_PATH = /(\/(?:convite|invites)\/)[\w-]{20,}/g;
 const SECRET_PARAM = /((?:token|password|senha|code)=)[^&\s"']+/gi;
 
 export function scrubText<T extends string | undefined>(value: T): T {
@@ -13,6 +14,7 @@ export function scrubText<T extends string | undefined>(value: T): T {
   return value
     .replace(EMAIL, "[email]")
     .replace(JWT, "[jwt]")
+    .replace(INVITE_PATH, "$1[Filtered]")
     .replace(SECRET_PARAM, "$1[Filtered]") as T;
 }
 

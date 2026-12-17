@@ -15,10 +15,22 @@ interface SchoolPickerProps {
   value: SchoolOption | null;
   onChange: (school: SchoolOption | null) => void;
   disabled?: boolean;
+  /** Padrão: todas as escolas (admin). A referência precisa ser estável entre renderizações. */
+  search?: (term: string) => Promise<SchoolOption[]>;
+  placeholder?: string;
 }
 
-/** Busca de escola por nome da escola ou da diretoria. Opcional: o usuário pode ficar sem escola. */
-export function SchoolPicker({ id, value, onChange, disabled }: SchoolPickerProps) {
+const searchAllSchools = (term: string) => userService.searchSchools(term);
+
+/** Busca de escola por nome da escola ou da diretoria. */
+export function SchoolPicker({
+  id,
+  value,
+  onChange,
+  disabled,
+  search = searchAllSchools,
+  placeholder = "Buscar escola ou diretoria",
+}: SchoolPickerProps) {
   const [term, setTerm] = useState("");
   const [results, setResults] = useState<SchoolOption[]>([]);
   const [searching, setSearching] = useState(false);
@@ -28,8 +40,7 @@ export function SchoolPicker({ id, value, onChange, disabled }: SchoolPickerProp
     if (trimmed.length < MIN_TERM) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      userService
-        .searchSchools(trimmed)
+      search(trimmed)
         .then((found) => !cancelled && setResults(found))
         .catch(() => !cancelled && setResults([]))
         .finally(() => !cancelled && setSearching(false));
@@ -38,7 +49,7 @@ export function SchoolPicker({ id, value, onChange, disabled }: SchoolPickerProp
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [term]);
+  }, [term, search]);
 
   function handleTermChange(next: string) {
     setTerm(next);
@@ -74,7 +85,7 @@ export function SchoolPicker({ id, value, onChange, disabled }: SchoolPickerProp
       <Input
         id={id}
         autoComplete="off"
-        placeholder="Buscar escola ou diretoria"
+        placeholder={placeholder}
         value={term}
         onChange={(event) => handleTermChange(event.target.value)}
         disabled={disabled}

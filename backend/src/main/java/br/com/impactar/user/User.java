@@ -2,6 +2,7 @@ package br.com.impactar.user;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.UUID;
 
 import br.com.impactar.organization.School;
 import br.com.impactar.shared.BaseEntity;
@@ -49,6 +50,10 @@ public class User extends BaseEntity {
     /** Registro funcional (RS/RG funcional da SEDUC). Único quando preenchido. */
     @Column(name = "functional_id", length = 30)
     private String functionalId;
+
+    /** Convite de origem (S3-04); null = criado pelo admin ou por importação. */
+    @Column(name = "invite_id")
+    private UUID inviteId;
 
     /** Gravado via UserRepository.updateLastLoginAt (não altera updated_at). */
     @Column(name = "last_login_at", insertable = false, updatable = false)
@@ -145,6 +150,14 @@ public class User extends BaseEntity {
 
     public void setFunctionalId(String functionalId) {
         this.functionalId = Text.trimToNull(functionalId);
+    }
+
+    public UUID getInviteId() {
+        return inviteId;
+    }
+
+    public void setInviteId(UUID inviteId) {
+        this.inviteId = inviteId;
     }
 
     public Instant getLastLoginAt() {

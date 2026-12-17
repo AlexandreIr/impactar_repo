@@ -12,6 +12,9 @@ public final class PrivacyScrubber {
     /** JWT (três blocos base64url separados por ponto). */
     private static final Pattern JWT = Pattern.compile("eyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+");
 
+    /** Token do convite no caminho: /convite/{token} e /public/invites/{token}. */
+    private static final Pattern INVITE_PATH = Pattern.compile("(/(?:convite|invites)/)[\\w-]{20,}");
+
     private PrivacyScrubber() {
     }
 
@@ -21,6 +24,7 @@ public final class PrivacyScrubber {
         }
         String result = EMAIL.matcher(text).replaceAll("[email]");
         result = JWT.matcher(result).replaceAll("[jwt]");
+        result = INVITE_PATH.matcher(result).replaceAll("$1[Filtered]");
         return SECRET_PARAM.matcher(result).replaceAll("$1[Filtered]");
     }
 }

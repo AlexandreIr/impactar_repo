@@ -18,6 +18,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   ADMIN: [
     { href: "/admin/usuarios", label: "Usuários" },
     { href: "/admin/importacoes", label: "Importações" },
+    { href: "/admin/convites", label: "Convites" },
     { href: "/admin/trilhas", label: "Trilhas" },
     { href: "/instrutor", label: "Cursos" },
     { href: "/cursos", label: "Área do aluno" },

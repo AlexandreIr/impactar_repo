@@ -3,6 +3,8 @@ package br.com.impactar.organization;
 import java.util.List;
 import java.util.Locale;
 
+import br.com.impactar.shared.Text;
+
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,8 +36,6 @@ public class AdminSchoolController {
         if (term.length() < MIN_TERM) {
             return List.of();
         }
-        // Curingas do LIKE digitados pelo usuário viram texto comum
-        String escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-        return schoolRepository.searchRefs(escaped, PageRequest.of(0, LIMIT));
+        return schoolRepository.searchRefs(Text.escapeLike(term), PageRequest.of(0, LIMIT));
     }
 }

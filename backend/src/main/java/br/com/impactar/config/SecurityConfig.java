@@ -62,6 +62,8 @@ public class SecurityConfig {
                                 "/auth/forgot-password",
                                 "/auth/reset-password", "/auth/reset-password/validate").permitAll()
                         .requestMatchers(HttpMethod.GET, "/public/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/public/invites/*/signup",
+                                "/public/signup/confirm").permitAll()
                         .requestMatchers(HttpMethod.GET, "/auth/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/auth/terms/accept", "/auth/logout-all").authenticated()
                         .requestMatchers(HttpMethod.POST, "/auth/change-password")
