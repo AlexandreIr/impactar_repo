@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AssignmentInfo } from "@/components/learning/assignment-info";
 import { ProgressBar } from "@/components/learning/progress-bar";
 import { Thumbnail } from "@/components/learning/thumbnail";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,7 @@ export function TrailCard({ trail }: { trail: TrailCardData }) {
             <h3 className="font-semibold leading-snug">{trail.title}</h3>
             <Badge variant="secondary">Trilha</Badge>
           </div>
+          {trail.assignment && <AssignmentInfo assignment={trail.assignment} />}
           <p className="text-sm text-muted-foreground">
             {trail.courseCount} curso(s){trail.workloadHours > 0 ? ` · ${trail.workloadHours}h` : ""}
           </p>

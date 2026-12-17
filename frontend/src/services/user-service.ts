@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 import type { PageResponse } from "@/types/api";
-import type { CreateUserInput, SchoolOption, UpdateUserInput, UserSummary } from "@/types/user";
+import type { CreateUserInput, DirectorateOption, SchoolOption, UpdateUserInput, UserSummary } from "@/types/user";
 
 export const userService = {
   async list(params: { search?: string; page?: number; size?: number }): Promise<PageResponse<UserSummary>> {
@@ -21,6 +21,11 @@ export const userService = {
   /** Até 20 escolas pelo nome da escola ou da diretoria (mínimo 2 letras). */
   async searchSchools(search: string): Promise<SchoolOption[]> {
     const { data } = await api.get<SchoolOption[]>("/admin/schools", { params: { search } });
+    return data;
+  },
+
+  async listDirectorates(): Promise<DirectorateOption[]> {
+    const { data } = await api.get<DirectorateOption[]>("/admin/directorates");
     return data;
   },
 

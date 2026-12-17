@@ -1,4 +1,5 @@
 import type { Material } from "@/types/course";
+import type { AssignmentStatus } from "@/types/trail";
 
 export interface ProgressInfo {
   completedLessons: number;
@@ -17,6 +18,13 @@ export interface CourseCard {
   progress: ProgressInfo;
 }
 
+/** Trilha obrigatória do aluno. */
+export interface TrailAssignmentInfo {
+  /** AAAA-MM-DD ou null (sem prazo). */
+  dueDate: string | null;
+  status: AssignmentStatus;
+}
+
 export interface TrailCard {
   id: string;
   title: string;
@@ -26,6 +34,8 @@ export interface TrailCard {
   workloadHours: number;
   enrolled: boolean;
   progress: ProgressInfo;
+  /** null = não é obrigatória. */
+  assignment: TrailAssignmentInfo | null;
 }
 
 export interface ContinueLearning {
@@ -101,5 +111,7 @@ export interface StudentTrail {
   workloadHours: number;
   enrolled: boolean;
   progress: ProgressInfo;
+  /** null = não é obrigatória. */
+  assignment: TrailAssignmentInfo | null;
   courses: CourseCard[];
 }

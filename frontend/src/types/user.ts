@@ -37,3 +37,9 @@ export interface UpdateUserInput {
   functionalId: string | null;
   schoolId: string | null;
 }
+
+/** Diretoria de ensino (GET /admin/directorates). */
+export interface DirectorateOption {
+  id: string;
+  name: string;
+}

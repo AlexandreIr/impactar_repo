@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { AssignmentsPanel } from "@/components/admin/assignments/assignments-panel";
 import { TrailFormDialog } from "@/components/admin/trail-form-dialog";
 import { AppHeader } from "@/components/app-header";
 import { ConfirmDialog, type ConfirmDialogProps } from "@/components/confirm-dialog";
@@ -14,12 +15,20 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getErrorMessage } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { instructorService } from "@/services/instructor-service";
 import { trailAdminService } from "@/services/trail-admin-service";
 import type { CourseSummary } from "@/types/course";
 import type { TrailAdminDetail, TrailCourseItem } from "@/types/trail";
 
 type ConfirmState = Omit<ConfirmDialogProps, "onOpenChange"> | null;
+
+const TABS = [
+  { id: "courses", label: "Cursos" },
+  { id: "assignments", label: "Atribuições" },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
 
 const selectClassName =
   "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
@@ -35,6 +44,7 @@ export default function AdminTrailEditorPage() {
   const [courseToAdd, setCourseToAdd] = useState("");
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState<TabId>("courses");
   const [confirm, setConfirm] = useState<ConfirmState>(null);
 
   useEffect(() => {
@@ -190,93 +200,117 @@ export default function AdminTrailEditorPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Cursos da trilha
-              <span className="ml-2 font-normal text-muted-foreground">
-                {selected.length} curso(s){totalHours > 0 ? ` · ${totalHours}h` : ""}
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {selected.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhum curso nesta trilha.</p>
-            ) : (
-              <ul className="divide-y rounded-md border">
-                {selected.map((item, index) => (
-                  <li key={item.courseId} className="flex items-center justify-between gap-2 px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {index + 1}. {item.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.workloadHours ? `${item.workloadHours}h · ` : ""}
-                        {item.instructorName}
-                        {!item.published && " · rascunho (não aparece para o aluno)"}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label="Subir curso"
-                        disabled={index === 0}
-                        onClick={() => move(index, -1)}
-                      >
-                        <ArrowUp className="size-4" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label="Descer curso"
-                        disabled={index === selected.length - 1}
-                        onClick={() => move(index, 1)}
-                      >
-                        <ArrowDown className="size-4" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Remover ${item.title}`}
-                        onClick={() => updateSelected(selected.filter((other) => other.courseId !== item.courseId))}
-                      >
-                        <X className="size-4" />
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+        <div className="flex gap-1 border-b" role="tablist">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              onClick={() => setTab(item.id)}
+              className={cn(
+                "-mb-px min-h-10 border-b-2 px-4 py-2 text-sm transition-colors",
+                tab === item.id
+                  ? "border-primary font-medium text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <select
-                aria-label="Curso para adicionar"
-                className={selectClassName}
-                value={courseToAdd}
-                onChange={(event) => setCourseToAdd(event.target.value)}
-              >
-                <option value="">Selecione um curso para adicionar...</option>
-                {available.map((course) => (
-                  <option key={course.id} value={course.id}>
-                    {course.title}
-                    {course.published ? "" : " (rascunho)"}
-                  </option>
-                ))}
-              </select>
-              <Button variant="outline" onClick={addCourse} disabled={!courseToAdd}>
-                <Plus className="size-4" /> Adicionar
-              </Button>
-            </div>
+        {tab === "assignments" && <AssignmentsPanel trailId={trail.id} published={trail.published} />}
 
-            <div className="flex items-center justify-end gap-3 border-t pt-4">
-              {dirty && <span className="text-sm text-muted-foreground">Alterações não salvas</span>}
-              <Button onClick={saveCourses} disabled={!dirty || saving}>
-                {saving ? "Salvando..." : "Salvar cursos"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        {tab === "courses" && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                Cursos da trilha
+                <span className="ml-2 font-normal text-muted-foreground">
+                  {selected.length} curso(s){totalHours > 0 ? ` · ${totalHours}h` : ""}
+                </span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {selected.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhum curso nesta trilha.</p>
+              ) : (
+                <ul className="divide-y rounded-md border">
+                  {selected.map((item, index) => (
+                    <li key={item.courseId} className="flex items-center justify-between gap-2 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {index + 1}. {item.title}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.workloadHours ? `${item.workloadHours}h · ` : ""}
+                          {item.instructorName}
+                          {!item.published && " · rascunho (não aparece para o aluno)"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Subir curso"
+                          disabled={index === 0}
+                          onClick={() => move(index, -1)}
+                        >
+                          <ArrowUp className="size-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Descer curso"
+                          disabled={index === selected.length - 1}
+                          onClick={() => move(index, 1)}
+                        >
+                          <ArrowDown className="size-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Remover ${item.title}`}
+                          onClick={() => updateSelected(selected.filter((other) => other.courseId !== item.courseId))}
+                        >
+                          <X className="size-4" />
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <select
+                  aria-label="Curso para adicionar"
+                  className={selectClassName}
+                  value={courseToAdd}
+                  onChange={(event) => setCourseToAdd(event.target.value)}
+                >
+                  <option value="">Selecione um curso para adicionar...</option>
+                  {available.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.title}
+                      {course.published ? "" : " (rascunho)"}
+                    </option>
+                  ))}
+                </select>
+                <Button variant="outline" onClick={addCourse} disabled={!courseToAdd}>
+                  <Plus className="size-4" /> Adicionar
+                </Button>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 border-t pt-4">
+                {dirty && <span className="text-sm text-muted-foreground">Alterações não salvas</span>}
+                <Button onClick={saveCourses} disabled={!dirty || saving}>
+                  {saving ? "Salvando..." : "Salvar cursos"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </main>
 
       {editing && (

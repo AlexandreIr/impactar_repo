@@ -1,5 +1,6 @@
 package br.com.impactar.learning;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,7 @@ import java.util.stream.Collectors;
 
 import br.com.impactar.auth.CurrentUser;
 import br.com.impactar.certificate.CertificateIssuer;
+import br.com.impactar.certificate.CertificateRepository;
 import br.com.impactar.course.Course;
 import br.com.impactar.course.CourseRepository;
 import br.com.impactar.course.Lesson;
@@ -26,6 +28,7 @@ import br.com.impactar.learning.dto.StudentCourseResponse;
 import br.com.impactar.learning.dto.StudentCourseResponse.OutlineLesson;
 import br.com.impactar.learning.dto.StudentCourseResponse.OutlineModule;
 import br.com.impactar.learning.dto.StudentTrailResponse;
+import br.com.impactar.learning.dto.TrailAssignmentInfo;
 import br.com.impactar.learning.dto.TrailCardResponse;
 import br.com.impactar.shared.ApiException;
 import br.com.impactar.trail.Trail;
@@ -33,6 +36,7 @@ import br.com.impactar.trail.TrailCourse;
 import br.com.impactar.trail.TrailEnrollment;
 import br.com.impactar.trail.TrailEnrollmentRepository;
 import br.com.impactar.trail.TrailRepository;
+import br.com.impactar.trail.assignment.AssignmentStatus;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +58,8 @@ public class LearningService {
     private final TrailEnrollmentRepository trailEnrollmentRepository;
     private final ProgressCalculator progressCalculator;
     private final CertificateIssuer certificateIssuer;
+    private final CertificateRepository certificateRepository;
+    private final Clock clock;
 
     public LearningService(CourseRepository courseRepository,
                            LessonRepository lessonRepository,
@@ -62,7 +68,9 @@ public class LearningService {
                            TrailRepository trailRepository,
                            TrailEnrollmentRepository trailEnrollmentRepository,
                            ProgressCalculator progressCalculator,
-                           CertificateIssuer certificateIssuer) {
+                           CertificateIssuer certificateIssuer,
+                           CertificateRepository certificateRepository,
+                           Clock clock) {
         this.courseRepository = courseRepository;
         this.lessonRepository = lessonRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -71,6 +79,8 @@ public class LearningService {
         this.trailEnrollmentRepository = trailEnrollmentRepository;
         this.progressCalculator = progressCalculator;
         this.certificateIssuer = certificateIssuer;
+        this.certificateRepository = certificateRepository;
+        this.clock = clock;
     }
 
     // ================================================================== home
@@ -90,13 +100,15 @@ public class LearningService {
             (enrolled ? myCourses : availableCourses).add(card);
         }
 
-        Set<UUID> enrolledTrailIds = trailEnrollmentRepository.findTrailIdsByUserId(user.id());
+        Map<UUID, TrailEnrollment> trailEnrollments = trailEnrollmentRepository.findByUserId(user.id()).stream()
+                .collect(Collectors.toMap(enrollment -> enrollment.getTrail().getId(), Function.identity()));
+        Set<UUID> certifiedTrailIds = certificateRepository.findCertifiedTrailIds(user.id());
         List<TrailCardResponse> myTrails = new ArrayList<>();
         List<TrailCardResponse> availableTrails = new ArrayList<>();
         for (Trail trail : trailRepository.findByPublishedTrueOrderByTitleAsc()) {
-            boolean enrolled = enrolledTrailIds.contains(trail.getId());
-            TrailCardResponse card = trailCard(trail, enrolled, progress);
-            (enrolled ? myTrails : availableTrails).add(card);
+            TrailEnrollment enrollment = trailEnrollments.get(trail.getId());
+            TrailCardResponse card = trailCard(trail, enrollment, progress, certifiedTrailIds);
+            (enrollment != null ? myTrails : availableTrails).add(card);
         }
 
         return new HomeResponse(
@@ -215,14 +227,18 @@ public class LearningService {
                         course, enrolledCourseIds.contains(course.getId()), progress.get(course.getId())))
                 .toList();
 
+        TrailEnrollment enrollment = trailEnrollmentRepository.findByUserIdAndTrail_Id(user.id(), trailId).orElse(null);
+        ProgressInfo trailProgress = ProgressInfo.sum(cards.stream().map(CourseCardResponse::progress).toList());
+
         return new StudentTrailResponse(
                 trail.getId(),
                 trail.getTitle(),
                 trail.getDescription(),
                 trail.getThumbnailUrl(),
                 workloadHours(courses),
-                trailEnrollmentRepository.existsByUserIdAndTrail_Id(user.id(), trailId),
-                ProgressInfo.sum(cards.stream().map(CourseCardResponse::progress).toList()),
+                enrollment != null,
+                trailProgress,
+                assignmentInfo(enrollment, trailProgress, certificateRepository.findCertifiedTrailIds(user.id())),
                 cards);
     }
 
@@ -274,14 +290,27 @@ public class LearningService {
         return new CompletionResponse(completed, courseProgress, next, certificateIssued);
     }
 
-    private TrailCardResponse trailCard(Trail trail, boolean enrolled, Map<UUID, ProgressInfo> progress) {
+    private TrailCardResponse trailCard(Trail trail, TrailEnrollment enrollment, Map<UUID, ProgressInfo> progress,
+                                        Set<UUID> certifiedTrailIds) {
         List<Course> courses = publishedCourses(trail);
         ProgressInfo trailProgress = ProgressInfo.sum(courses.stream()
                 .map(course -> progress.getOrDefault(course.getId(), ProgressInfo.EMPTY))
                 .toList());
         return new TrailCardResponse(
                 trail.getId(), trail.getTitle(), trail.getDescription(), trail.getThumbnailUrl(),
-                courses.size(), workloadHours(courses), enrolled, trailProgress);
+                courses.size(), workloadHours(courses), enrollment != null, trailProgress,
+                assignmentInfo(enrollment, trailProgress, certifiedTrailIds));
+    }
+
+    /** null = não matriculado ou trilha não obrigatória. Concluída = 100% das aulas ou certificado emitido. */
+    private TrailAssignmentInfo assignmentInfo(TrailEnrollment enrollment, ProgressInfo progress,
+                                               Set<UUID> certifiedTrailIds) {
+        if (enrollment == null || !enrollment.isMandatory()) {
+            return null;
+        }
+        boolean completed = progress.isComplete() || certifiedTrailIds.contains(enrollment.getTrail().getId());
+        return new TrailAssignmentInfo(enrollment.getDueDate(),
+                AssignmentStatus.of(completed, enrollment.getDueDate(), AssignmentStatus.today(clock)));
     }
 
     private static List<Course> publishedCourses(Trail trail) {

@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
+import { AssignmentInfo } from "@/components/learning/assignment-info";
 import { CourseCard } from "@/components/learning/course-card";
 import { LinkifiedText } from "@/components/learning/linkified-text";
 import { ProgressBar } from "@/components/learning/progress-bar";
@@ -71,6 +72,7 @@ export default function StudentTrailPage() {
               {trail.courses.length} curso(s)
               {trail.workloadHours > 0 ? ` · ${trail.workloadHours}h no total` : ""}
             </p>
+            {trail.assignment && <AssignmentInfo assignment={trail.assignment} />}
             {trail.description && <LinkifiedText text={trail.description} />}
 
             {trail.enrolled ? (

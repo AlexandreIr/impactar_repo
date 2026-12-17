@@ -15,7 +15,19 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { learningService } from "@/services/learning-service";
-import type { LearningHome } from "@/types/learning";
+import type { LearningHome, TrailCard as TrailCardData } from "@/types/learning";
+import type { AssignmentStatus } from "@/types/trail";
+
+const STATUS_ORDER: Record<AssignmentStatus, number> = { ATRASADA: 0, EM_DIA: 1, CONCLUIDA: 2 };
+
+/** Atrasadas primeiro, depois pelo prazo mais próximo (sem prazo no fim); concluídas por último. */
+function byUrgency(a: TrailCardData, b: TrailCardData): number {
+  if (!a.assignment || !b.assignment) return 0;
+  return (
+    STATUS_ORDER[a.assignment.status] - STATUS_ORDER[b.assignment.status] ||
+    (a.assignment.dueDate ?? "9999").localeCompare(b.assignment.dueDate ?? "9999")
+  );
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -37,6 +49,8 @@ export default function StudentHomePage() {
   }, []);
 
   const resume = home?.continueLearning;
+  const mandatoryTrails = (home?.myTrails ?? []).filter((trail) => trail.assignment).sort(byUrgency);
+  const otherTrails = (home?.myTrails ?? []).filter((trail) => !trail.assignment);
   const isEmpty =
     home &&
     !home.myTrails.length &&
@@ -49,6 +63,14 @@ export default function StudentHomePage() {
       <AppHeader title="Cursos" />
       <main className="mx-auto max-w-6xl space-y-10 px-4 py-8">
         {!home && <p className="text-muted-foreground">Carregando...</p>}
+
+        {mandatoryTrails.length > 0 && (
+          <Section title="Obrigatórias">
+            {mandatoryTrails.map((trail) => (
+              <TrailCard key={trail.id} trail={trail} />
+            ))}
+          </Section>
+        )}
 
         {resume && (
           <Card className="overflow-hidden border-0 bg-primary py-0 text-primary-foreground ring-0">
@@ -83,9 +105,9 @@ export default function StudentHomePage() {
           </Card>
         )}
 
-        {!!home?.myTrails.length && (
+        {otherTrails.length > 0 && (
           <Section title="Minhas trilhas">
-            {home.myTrails.map((trail) => (
+            {otherTrails.map((trail) => (
               <TrailCard key={trail.id} trail={trail} />
             ))}
           </Section>

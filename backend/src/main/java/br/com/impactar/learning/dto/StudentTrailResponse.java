@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import br.com.impactar.learning.ProgressInfo;
 
+/** assignment = null se a trilha não for obrigatória para o aluno. */
 public record StudentTrailResponse(
         UUID id,
         String title,
@@ -13,6 +14,7 @@ public record StudentTrailResponse(
         int workloadHours,
         boolean enrolled,
         ProgressInfo progress,
+        TrailAssignmentInfo assignment,
         List<CourseCardResponse> courses
 ) {
 }
