@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
+import { StudentAreaTabs } from "@/components/learning/student-area-tabs";
 import { CourseCard } from "@/components/learning/course-card";
 import { ProgressBar } from "@/components/learning/progress-bar";
 import { ResumeActions, ResumeSummary } from "@/components/learning/resume-actions";
@@ -59,6 +60,8 @@ export default function StudentHomePage() {
     <>
       <AppHeader title="Cursos" />
       <main className="mx-auto max-w-6xl space-y-10 px-4 py-8">
+        <StudentAreaTabs />
+
         {!home && <p className="text-muted-foreground">Carregando...</p>}
 
         {mandatoryTrails.length > 0 && (

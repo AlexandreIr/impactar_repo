@@ -6,6 +6,7 @@ import { Award, Download, Mail, Printer } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
+import { StudentAreaTabs } from "@/components/learning/student-area-tabs";
 import { SendCertificateDialog } from "@/components/learning/send-certificate-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -32,6 +33,8 @@ export default function CertificatesPage() {
     <>
       <AppHeader title="Certificados" />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+        <StudentAreaTabs />
+
         <div>
           <h2 className="text-xl font-semibold">Meus certificados</h2>
           <p className="text-sm text-muted-foreground">

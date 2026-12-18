@@ -11,10 +11,14 @@ import { NoticeBell } from "@/components/notices/notice-bell";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { homeFor } from "@/lib/auth";
-import { NAV_BY_ROLE } from "@/lib/roles";
+import { NAV_BY_ROLE, type NavItem } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { authService } from "@/services/auth-service";
 import type { Me } from "@/types/auth";
+
+function isActive(item: NavItem, pathname: string): boolean {
+  return (item.activeFor ?? [item.href]).some((path) => pathname.startsWith(path));
+}
 
 export function AppHeader({ title }: { title: string }) {
   const pathname = usePathname();
@@ -46,7 +50,7 @@ export function AppHeader({ title }: { title: string }) {
                   href={item.href}
                   className={cn(
                     "rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-primary",
-                    pathname.startsWith(item.href) && "bg-secondary font-medium text-primary",
+                    isActive(item, pathname) && "bg-secondary font-medium text-primary",
                   )}
                 >
                   {item.label}
@@ -101,7 +105,7 @@ function MobileMenu({ me, pathname }: { me: Me | null; pathname: string }) {
         <SheetTitle className="flex min-h-6 items-center pr-10">Menu</SheetTitle>
         <nav className="flex flex-col gap-1" aria-label="Principal">
           {navItems.map((item) => {
-            const active = pathname.startsWith(item.href);
+            const active = isActive(item, pathname);
             return (
               <Link
                 key={item.href}

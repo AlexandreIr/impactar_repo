@@ -6,6 +6,7 @@ import { NotebookPen, PlayCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
+import { StudentAreaTabs } from "@/components/learning/student-area-tabs";
 import { ExportNotesButton } from "@/components/notes/export-notes-button";
 import { NoteItem } from "@/components/notes/note-item";
 import { Badge } from "@/components/ui/badge";
@@ -95,6 +96,8 @@ export default function NotesPage() {
     <>
       <AppHeader title="Anotações" />
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+        <StudentAreaTabs />
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold">Minhas anotações</h2>
