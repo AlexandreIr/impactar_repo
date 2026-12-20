@@ -65,6 +65,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("update User u set u.sessionVersion = u.sessionVersion + 1 where u.id = :id")
     int incrementSessionVersion(@Param("id") UUID id);
 
+    /** Titular com os dados anonimizados (S5-02): a conta não pode ser editada nem reativada. */
+    @Query(value = """
+            select exists (select 1 from data_deletion_requests
+                            where user_id = :id and status = 'COMPLETED')
+            """, nativeQuery = true)
+    boolean isAnonymized(@Param("id") UUID id);
+
     /** Trava a linha: renovação de sessão e logout geral do mesmo usuário rodam em fila. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :id")

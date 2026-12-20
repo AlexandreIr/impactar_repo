@@ -12,6 +12,7 @@ public enum AuditAction {
     USER_CREATED(AuditCategory.USERS, "Usuário criado"),
     USER_UPDATED(AuditCategory.USERS, "Usuário alterado"),
     USER_ACCESS_RESET(AuditCategory.USERS, "Acesso reenviado"),
+    USER_ANONYMIZED(AuditCategory.USERS, "Dados anonimizados (LGPD)"),
     USERS_IMPORTED(AuditCategory.USERS, "Usuários importados"),
     ORGANIZATION_IMPORTED(AuditCategory.USERS, "Diretorias e escolas importadas"),
 

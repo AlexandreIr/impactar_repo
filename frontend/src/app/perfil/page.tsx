@@ -10,6 +10,7 @@ import { z } from "zod";
 import { AppHeader } from "@/components/app-header";
 import { FieldError } from "@/components/field-error";
 import { PasswordInput } from "@/components/password-input";
+import { MyDataCard } from "@/components/privacy/my-data-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -221,6 +222,8 @@ export default function ProfilePage() {
                 <PasswordForm />
               </CardContent>
             </Card>
+
+            <MyDataCard />
 
             <Card>
               <CardHeader>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { EllipsisVertical, FileUp, Link2 } from "lucide-react";
+import { EllipsisVertical, FileUp, Link2, UserX } from "lucide-react";
 import { toast } from "sonner";
 
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
@@ -28,6 +28,7 @@ import {
 import { getErrorMessage } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { privacyService } from "@/services/privacy-service";
 import { userService } from "@/services/user-service";
 import type { PageResponse } from "@/types/api";
 import type { UserSummary } from "@/types/user";
@@ -51,6 +52,15 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [formDialog, setFormDialog] = useState<FormDialogState>(null);
   const [resetTarget, setResetTarget] = useState<UserSummary | null>(null);
+
+  const [deletionCount, setDeletionCount] = useState(0);
+
+  useEffect(() => {
+    privacyService
+      .pendingRequests()
+      .then((requests) => setDeletionCount(requests.length))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -114,6 +124,13 @@ export default function AdminUsersPage() {
               className={buttonVariants({ variant: "outline" })}
             >
               <Link2 /> Convites
+            </Link>
+            <Link
+              href="/admin/usuarios/exclusoes"
+              className={cn(buttonVariants({ variant: "outline" }), "col-span-2")}
+            >
+              <UserX /> Pedidos de exclusão
+              {deletionCount > 0 && <Badge variant="destructive">{deletionCount}</Badge>}
             </Link>
             <Button className="col-span-2" onClick={() => setFormDialog({ mode: "create" })}>
               Novo usuário

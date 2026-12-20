@@ -215,7 +215,11 @@ public class UserAdminService {
     }
 
     private User findUser(UUID userId) {
-        return userRepository.findById(userId)
+        User user = userRepository.findById(userId)
                 .orElseThrow(() -> ApiException.notFound("Usuário não encontrado."));
+        if (userRepository.isAnonymized(userId)) {
+            throw ApiException.conflict("Os dados deste usuário foram anonimizados a pedido dele (LGPD).");
+        }
+        return user;
     }
 }

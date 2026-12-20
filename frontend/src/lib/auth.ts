@@ -8,7 +8,7 @@ export const CHANGE_PASSWORD_PATH = "/alterar-senha";
 export const TERMS_PATH = "/termos";
 
 /** Páginas acessíveis com ou sem login. */
-const PUBLIC_PATHS = ["/validar", "/esqueci-senha", "/redefinir-senha", "/convite"];
+const PUBLIC_PATHS = ["/validar", "/esqueci-senha", "/redefinir-senha", "/convite", "/privacidade"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
