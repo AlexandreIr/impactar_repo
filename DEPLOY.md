@@ -1,5 +1,7 @@
 # Deploy — impactar (Render + Vercel + Neon)
 
+> **Homologação.** A produção na AWS (Sprint 6) está em `infra/README.md` (criação) e `DEPLOY-AWS.md` (operação: deploy, rollback, backup, alarmes).
+
 Ordem: **banco → API (Render) → front (Vercel) → ajustar FRONTEND_URL → seed do admin**.
 
 ## 1. Banco de produção (Neon)
