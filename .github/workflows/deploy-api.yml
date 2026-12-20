@@ -1,0 +1,117 @@
+# .github/workflows/deploy-api.yml
+# Deploy da API na AWS (ECS Fargate), depois da CI verde na master. S6-03 / S6-06.
+#
+# Desligado até a conta AWS existir: só roda quando a variável AWS_DEPLOY_ROLE_ARN estiver definida
+# (Settings → Secrets and variables → Actions → Variables; valores no output do Terraform).
+#
+# Rollback manual: Actions → "Deploy API" → Run workflow, informando a tag (SHA) de uma versão anterior.
+# O front não passa por aqui: o Amplify publica sozinho a cada push na master.
+name: Deploy API
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Rollback: SHA de uma versão já publicada (vazio = constrói o commit atual da master)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write # OIDC com a AWS (sem chave guardada no GitHub)
+
+# Um deploy por vez; um novo não cancela o que está em andamento
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publicar API
+    runs-on: ubuntu-latest
+    # Sem conta AWS configurada, não faz nada. No workflow_run, só segue se a CI passou num push
+    if: >-
+      vars.AWS_DEPLOY_ROLE_ARN != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    env:
+      # Commit que passou na CI (workflow_run) ou o atual da master (manual)
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+
+      - name: Tag da imagem
+        id: tag
+        env:
+          ROLLBACK_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [ -n "$ROLLBACK_TAG" ]; then
+            # Só aceita um SHA de commit (evita injetar comandos pelo campo do formulário)
+            if ! printf '%s' "$ROLLBACK_TAG" | grep -Eq '^[0-9a-f]{7,40}$'; then
+              echo "::error::Tag inválida: informe o SHA de uma versão publicada." && exit 1
+            fi
+            echo "value=$ROLLBACK_TAG" >> "$GITHUB_OUTPUT"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=${SOURCE_SHA}" >> "$GITHUB_OUTPUT"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Construir e enviar a imagem
+        if: steps.tag.outputs.build == 'true'
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ steps.tag.outputs.value }}
+        run: |
+          # Imagens são imutáveis no ECR: se este commit já foi publicado, reaproveita
+          if aws ecr describe-images --repository-name "${{ vars.ECR_REPOSITORY }}" \
+               --image-ids imageTag="${{ steps.tag.outputs.value }}" >/dev/null 2>&1; then
+            echo "Imagem já existe, reaproveitando."
+          else
+            docker build -t "$IMAGE" backend
+            docker push "$IMAGE"
+          fi
+
+      - name: Versão atual da task
+        run: |
+          aws ecs describe-task-definition --task-definition "${{ vars.ECS_TASK_FAMILY }}" \
+            --query taskDefinition > task-definition.json
+
+      - id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: api
+          image: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ steps.tag.outputs.value }}
+          environment-variables: SENTRY_RELEASE=${{ steps.tag.outputs.value }}
+
+      # Sobe a nova versão, espera ficar saudável e só então derruba a antiga.
+      # Se não ficar saudável, o ECS volta sozinho para a anterior (circuit breaker) e este passo falha.
+      - uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          cluster: ${{ vars.ECS_CLUSTER }}
+          service: ${{ vars.ECS_SERVICE }}
+          wait-for-service-stability: true
+          wait-for-minutes: 15
+
+      - name: Resumo
+        run: |
+          {
+            echo "### API publicada"
+            echo "- Imagem: \`${{ steps.tag.outputs.value }}\`"
+            echo "- Rollback: Actions → Deploy API → Run workflow com uma tag anterior"
+          } >> "$GITHUB_STEP_SUMMARY"
