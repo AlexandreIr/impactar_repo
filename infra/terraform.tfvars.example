@@ -1,0 +1,14 @@
+# Copie para terraform.tfvars (fica fora do Git) e preencha.
+# O token do GitHub NÃO vai aqui: export TF_VAR_github_access_token=...
+
+region      = "sa-east-1"                  # D3: ainda em decisão
+domain_name = "<seu-dominio>.com.br"       # nome ainda em decisão
+alarm_email = "<email-dos-alarmes>"
+
+# Opcionais (valores padrão em variables.tf)
+# db_instance_class   = "db.t4g.small"
+# api_cpu             = 512
+# api_memory          = 1024
+# api_desired_count   = 1
+# sentry_dsn_frontend = ""
+# csp_mode            = "report-only"

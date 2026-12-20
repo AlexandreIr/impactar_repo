@@ -1,0 +1,3 @@
+# Copie para backend.hcl (fica fora do Git) e rode: terraform init -backend-config=backend.hcl
+bucket = "impactar-tfstate-<ID-DA-CONTA>"   # output "state_bucket" do infra/bootstrap
+region = "<REGIÃO>"                          # a mesma de var.region

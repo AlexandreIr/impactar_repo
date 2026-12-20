@@ -1,0 +1,42 @@
+# .github/workflows/infra.yml
+# Confere o Terraform (infra/) sem precisar de conta AWS: formatação, sintaxe e referências.
+# Não cria nada: init sem backend e validate.
+name: Infra
+
+on:
+  pull_request:
+    branches: [master]
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+  push:
+    branches: [master]
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform (fmt + validate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "^1.10.0"
+
+      - name: Formatação
+        run: terraform fmt -check -recursive -diff infra
+
+      - name: Validar ambiente principal
+        working-directory: infra
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Validar bootstrap
+        working-directory: infra/bootstrap
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
