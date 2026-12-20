@@ -57,6 +57,8 @@ Variável de ambiente (Production): `API_URL=https://SEU-SERVICO.onrender.com`
 
 > `API_URL` é lida no **build** (rewrites). Se mudar, faça **Redeploy**.
 
+**Cabeçalhos de segurança (S6-04):** a CSP começa em modo de relatório (`Content-Security-Policy-Report-Only`): registra violações sem bloquear nada; com `NEXT_PUBLIC_SENTRY_DSN`, elas aparecem no Sentry. Depois de validar em homologação (vídeo, VLibras, login, certificado), defina `CSP_MODE=enforce` e faça **Redeploy** para passar a bloquear.
+
 Depois do deploy, volte ao Render, ajuste `FRONTEND_URL` com a URL da Vercel e salve (reinicia a API).
 
 ## 4. Primeiro administrador
