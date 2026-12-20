@@ -131,7 +131,8 @@ export default function LessonPlayerPage() {
               startSeconds={moment ?? current.lastPositionSeconds}
               exactStart={moment !== null}
               onProgress={(seconds) => learningService.savePosition(current.id, seconds).catch(() => undefined)}
-              onEnded={() => {
+              // Aula concluída ao passar de 90% do vídeo (S6-05); quem pula direto para o fim também conta
+              onNearlyComplete={() => {
                 if (!completed) markCompleted(true);
               }}
             />

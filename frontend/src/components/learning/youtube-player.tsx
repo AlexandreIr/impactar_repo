@@ -58,6 +58,10 @@ function loadYouTubeApi(): Promise<YTNamespace> {
 const REPORT_INTERVAL_MS = 15_000;
 /** Parou a menos disto do fim: conta como assistido e a próxima abertura começa do início. */
 const END_MARGIN_SECONDS = 5;
+/** Fração do vídeo que conta como aula assistida (S6-05): 90%. */
+export const COMPLETION_THRESHOLD = 0.9;
+/** Frequência da conferência dos 90% enquanto o vídeo toca. */
+const THRESHOLD_CHECK_MS = 2_000;
 
 export interface YouTubePlayerHandle {
   /** Segundo atual (0 enquanto o player carrega). */
@@ -78,6 +82,8 @@ interface YouTubePlayerProps {
   /** Posição atual: a cada 15 s tocando, ao pausar, ao sair da aula ou da aba. No fim do vídeo, 0. */
   onProgress: (seconds: number) => void;
   onEnded?: () => void;
+  /** Chamado uma vez por carregamento quando o vídeo passa de 90% (S6-05). */
+  onNearlyComplete?: () => void;
 }
 
 /**
@@ -92,16 +98,19 @@ export function YouTubePlayer({
   exactStart = false,
   onProgress,
   onEnded,
+  onNearlyComplete,
 }: YouTubePlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
   const onProgressRef = useRef(onProgress);
   const onEndedRef = useRef(onEnded);
+  const onNearlyCompleteRef = useRef(onNearlyComplete);
   const titleRef = useRef(title);
 
   useEffect(() => {
     onProgressRef.current = onProgress;
     onEndedRef.current = onEnded;
+    onNearlyCompleteRef.current = onNearlyComplete;
     titleRef.current = title;
     containerRef.current?.querySelector("iframe")?.setAttribute("title", `Vídeo da aula: ${title}`);
   });
@@ -125,6 +134,8 @@ export function YouTubePlayer({
 
     let player: YTPlayer | null = null;
     let interval: number | undefined;
+    let thresholdInterval: number | undefined;
+    let thresholdReached = false;
     let cancelled = false;
     let lastReported = -1;
     let ended = false;
@@ -138,6 +149,17 @@ export function YouTubePlayer({
       if (ended) return; // já gravou o recomeço
       const seconds = Math.floor(player?.getCurrentTime?.() ?? 0);
       if (seconds > 0) save(seconds);
+    };
+    // Passou de 90%: avisa uma vez (a página marca a aula como concluída)
+    const checkThreshold = () => {
+      if (thresholdReached) return;
+      const duration = player?.getDuration?.() ?? 0;
+      const current = player?.getCurrentTime?.() ?? 0;
+      if (duration > 0 && current / duration >= COMPLETION_THRESHOLD) {
+        thresholdReached = true;
+        window.clearInterval(thresholdInterval);
+        onNearlyCompleteRef.current?.();
+      }
     };
     // Trocar de aba, bloquear o celular ou fechar a página
     const onVisibilityChange = () => {
@@ -166,11 +188,14 @@ export function YouTubePlayer({
           },
           onStateChange: (event) => {
             window.clearInterval(interval);
+            window.clearInterval(thresholdInterval);
             if (event.data === YT.PlayerState.PLAYING) {
               ended = false;
               interval = window.setInterval(report, REPORT_INTERVAL_MS);
+              if (!thresholdReached) thresholdInterval = window.setInterval(checkThreshold, THRESHOLD_CHECK_MS);
             } else if (event.data === YT.PlayerState.ENDED) {
               ended = true;
+              checkThreshold();
               save(0);
               onEndedRef.current?.();
             } else {
@@ -185,6 +210,7 @@ export function YouTubePlayer({
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      window.clearInterval(thresholdInterval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       report();
       player?.destroy();
