@@ -113,8 +113,14 @@ export function UserFormDialog({ open, onOpenChange, user, onSaved }: UserFormDi
         <form id="user-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-2">
             <Label htmlFor="name">Nome completo</Label>
-            <Input id="name" autoComplete="off" aria-invalid={!!errors.name} {...register("name")} />
-            <FieldError message={errors.name?.message} />
+            <Input
+              id="name"
+              autoComplete="off"
+              aria-invalid={!!errors.name}
+              aria-describedby={errors.name ? "name-error" : undefined}
+              {...register("name")}
+            />
+            <FieldError id="name-error" message={errors.name?.message} />
           </div>
 
           <div className="space-y-2">
@@ -126,9 +132,10 @@ export function UserFormDialog({ open, onOpenChange, user, onSaved }: UserFormDi
               readOnly={isEdit}
               className={isEdit ? "bg-muted" : undefined}
               aria-invalid={!!errors.email}
+              aria-describedby={errors.email ? "email-error" : undefined}
               {...register("email")}
             />
-            <FieldError message={errors.email?.message} />
+            <FieldError id="email-error" message={errors.email?.message} />
           </div>
 
           <div className="space-y-2">
@@ -148,9 +155,10 @@ export function UserFormDialog({ open, onOpenChange, user, onSaved }: UserFormDi
               id="functionalId"
               autoComplete="off"
               aria-invalid={!!errors.functionalId}
+              aria-describedby={errors.functionalId ? "functionalId-error" : undefined}
               {...register("functionalId")}
             />
-            <FieldError message={errors.functionalId?.message} />
+            <FieldError id="functionalId-error" message={errors.functionalId?.message} />
           </div>
 
           <div className="space-y-2">

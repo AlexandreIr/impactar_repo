@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
 import { BackLink } from "@/components/back-link";
+import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -104,7 +105,7 @@ export default function AuditPage() {
         <BackLink href="/admin/painel">Voltar para o painel</BackLink>
 
         <div>
-          <h2 className="text-xl font-semibold">Auditoria</h2>
+          <PageHeading className="text-xl font-semibold">Auditoria</PageHeading>
           <p className="text-sm text-muted-foreground">
             O que administradores e instrutores fizeram nos últimos 12 meses.
           </p>

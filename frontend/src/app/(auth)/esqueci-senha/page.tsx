@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import { AuthShell } from "@/components/brand/auth-shell";
 import { FieldError } from "@/components/field-error";
+import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -48,7 +49,9 @@ export default function ForgotPasswordPage() {
           <>
             <CardHeader>
               <MailCheck className="size-8 text-primary" />
-              <CardTitle className="text-2xl">Verifique seu e-mail</CardTitle>
+              <CardTitle className="text-2xl">
+                <PageHeading className="[font-weight:inherit]">Verifique seu e-mail</PageHeading>
+              </CardTitle>
               <CardDescription>
                 Se <strong>{sentTo}</strong> estiver cadastrado, você receberá um link para criar uma nova senha. O link
                 vale por <strong>10 minutos</strong> e só pode ser usado uma vez.
@@ -69,7 +72,9 @@ export default function ForgotPasswordPage() {
         ) : (
           <>
             <CardHeader>
-              <CardTitle className="text-2xl">Esqueci minha senha</CardTitle>
+              <CardTitle className="text-2xl">
+                <PageHeading className="[font-weight:inherit]">Esqueci minha senha</PageHeading>
+              </CardTitle>
               <CardDescription>Informe o e-mail da sua conta para receber um link de redefinição.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -82,9 +87,10 @@ export default function ForgotPasswordPage() {
                     autoComplete="email"
                     autoFocus
                     aria-invalid={!!errors.email}
+                    aria-describedby={errors.email ? "email-error" : undefined}
                     {...register("email")}
                   />
-                  <FieldError message={errors.email?.message} />
+                  <FieldError id="email-error" message={errors.email?.message} />
                 </div>
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
                   {isSubmitting ? "Enviando..." : "Enviar link"}

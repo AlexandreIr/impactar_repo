@@ -75,7 +75,7 @@
   --destructive: #c62828;
   --border: #d5dfe4;
   --input: #c9d5db;
-  --ring: #4e9cc1; /* Azul céu */
+  --ring: #2f7aa3; /* Azul céu escurecido (S5-03): foco com contraste ≥ 4:1 no fundo e nos cards (WCAG 1.4.11) */
   --chart-1: #004964;
   --chart-2: #4e9cc1;
   --chart-3: #f7941d;
@@ -89,7 +89,7 @@
   --sidebar-accent: #e3f0f6;
   --sidebar-accent-foreground: #004964;
   --sidebar-border: #d5dfe4;
-  --sidebar-ring: #4e9cc1;
+  --sidebar-ring: #2f7aa3;
 
   --primary-hover: #00364a;
   --action: #f7941d; /* Laranja: ações de destaque */
@@ -136,7 +136,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
@@ -149,5 +149,40 @@
   h3 {
     font-family: var(--font-heading);
     font-weight: 600;
+  }
+}
+/* S5-03 · Acessibilidade (WCAG 2.1 AA) */
+@layer base {
+  /* Foco visível em links e elementos focáveis sem estilo próprio (2.4.7, 1.4.11) */
+  /* Componentes com anel próprio (outline-none + ring) não são afetados: utilitários vencem a camada base */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* O alvo do "Ir para o conteúdo" recebe foco por script: sem contorno */
+  main:focus {
+    outline: none;
+  }
+  /* No fundo ocre (login) o contorno azul não contrasta: branco (6,8:1) */
+  body:has([data-page="ochre"]) footer :focus-visible {
+    outline-color: #ffffff;
+  }
+}
+
+/* Quem pede menos movimento no sistema não vê animações nem rolagem suave (2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

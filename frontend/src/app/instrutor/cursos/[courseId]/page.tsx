@@ -12,6 +12,7 @@ import { ConfirmDialog, type ConfirmDialogProps } from "@/components/confirm-dia
 import { CourseFormDialog } from "@/components/instructor/course-form-dialog";
 import { LessonFormDialog } from "@/components/instructor/lesson-form-dialog";
 import { ModuleSection } from "@/components/instructor/module-section";
+import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -138,7 +139,7 @@ export default function CourseEditorPage() {
             )}
             <div className="flex-1 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl font-semibold">{course.title}</h2>
+                <PageHeading className="text-xl font-semibold">{course.title}</PageHeading>
                 <Badge variant={course.published ? "default" : "secondary"}>
                   {course.published ? "Publicado" : "Rascunho"}
                 </Badge>

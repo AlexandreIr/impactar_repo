@@ -49,7 +49,7 @@ export function MyDataCard() {
         <CardTitle className="text-base">Meus dados</CardTitle>
         <CardDescription>
           Seus direitos pela LGPD. Veja os detalhes na{" "}
-          <Link href="/privacidade" className="text-primary hover:underline">
+          <Link href="/privacidade" className="text-primary underline underline-offset-2">
             política de privacidade
           </Link>
           .

@@ -69,6 +69,8 @@ export interface YouTubePlayerHandle {
 interface YouTubePlayerProps {
   ref?: Ref<YouTubePlayerHandle>;
   videoId: string;
+  /** Título da aula: vira o nome acessível do iframe (S5-03, WCAG 4.1.2). */
+  title: string;
   /** Segundo em que o vídeo começa (retomada). */
   startSeconds: number;
   /** Momento escolhido (link de anotação): vale mesmo a poucos segundos do fim. */
@@ -85,6 +87,7 @@ interface YouTubePlayerProps {
 export function YouTubePlayer({
   ref,
   videoId,
+  title,
   startSeconds,
   exactStart = false,
   onProgress,
@@ -94,10 +97,13 @@ export function YouTubePlayer({
   const playerRef = useRef<YTPlayer | null>(null);
   const onProgressRef = useRef(onProgress);
   const onEndedRef = useRef(onEnded);
+  const titleRef = useRef(title);
 
   useEffect(() => {
     onProgressRef.current = onProgress;
     onEndedRef.current = onEnded;
+    titleRef.current = title;
+    containerRef.current?.querySelector("iframe")?.setAttribute("title", `Vídeo da aula: ${title}`);
   });
 
   useImperativeHandle(
@@ -145,11 +151,13 @@ export function YouTubePlayer({
       container.appendChild(target); // a API substitui este elemento pelo iframe
 
       player = new YT.Player(target, {
+        // A API troca o title do iframe ao carregar: o nosso é reaplicado no onReady
         videoId,
         host: "https://www.youtube-nocookie.com",
         playerVars: { start: Math.max(0, Math.floor(startSeconds)), rel: 0, modestbranding: 1, playsinline: 1 },
         events: {
           onReady: () => {
+            container.querySelector("iframe")?.setAttribute("title", `Vídeo da aula: ${titleRef.current}`);
             const duration = player?.getDuration?.() ?? 0;
             if (!exactStart && startSeconds > 0 && duration > 0 && startSeconds >= duration - END_MARGIN_SECONDS) {
               player?.cueVideoById?.({ videoId, startSeconds: 0 });

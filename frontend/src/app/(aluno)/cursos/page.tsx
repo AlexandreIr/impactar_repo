@@ -10,6 +10,7 @@ import { ProgressBar } from "@/components/learning/progress-bar";
 import { ResumeActions, ResumeSummary } from "@/components/learning/resume-actions";
 import { Thumbnail } from "@/components/learning/thumbnail";
 import { TrailCard } from "@/components/learning/trail-card";
+import { PageHeading } from "@/components/page-heading";
 import { Card, CardContent } from "@/components/ui/card";
 import { getErrorMessage } from "@/lib/api";
 import { learningService } from "@/services/learning-service";
@@ -60,6 +61,7 @@ export default function StudentHomePage() {
     <>
       <AppHeader title="Cursos" />
       <main className="mx-auto max-w-6xl space-y-10 px-4 py-8">
+        <PageHeading className="sr-only">Cursos</PageHeading>
         <StudentAreaTabs />
 
         {!home && <p className="text-muted-foreground">Carregando...</p>}
@@ -83,7 +85,7 @@ export default function StudentHomePage() {
                   <ResumeSummary resume={recent.resume} className="text-primary-foreground/80" />
                 </div>
                 <div className="max-w-sm space-y-1">
-                  <ProgressBar percent={recent.progress.percent} className="bg-white/20" />
+                  <ProgressBar percent={recent.progress.percent} label="Progresso no curso" className="bg-white/20" />
                   <p className="text-xs text-primary-foreground/80">{recent.progress.percent}% concluído</p>
                 </div>
                 <ResumeActions courseId={recent.courseId} resume={recent.resume} tone="onDark" />

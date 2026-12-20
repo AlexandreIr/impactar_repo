@@ -86,8 +86,13 @@ export function TrailFormDialog({ trail, onOpenChange, onSaved }: TrailFormDialo
         <form id="trail-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-2">
             <Label htmlFor="trail-title">Título</Label>
-            <Input id="trail-title" aria-invalid={!!errors.title} {...register("title")} />
-            <FieldError message={errors.title?.message} />
+            <Input
+              id="trail-title"
+              aria-invalid={!!errors.title}
+              aria-describedby={errors.title ? "trail-title-error" : undefined}
+              {...register("title")}
+            />
+            <FieldError id="trail-title-error" message={errors.title?.message} />
           </div>
 
           <div className="space-y-2">
@@ -96,27 +101,44 @@ export function TrailFormDialog({ trail, onOpenChange, onSaved }: TrailFormDialo
               id="trail-thumbnail"
               placeholder="https://..."
               aria-invalid={!!errors.thumbnailUrl}
+              aria-describedby={errors.thumbnailUrl ? "trail-thumbnail-error" : undefined}
               {...register("thumbnailUrl")}
             />
-            <FieldError message={errors.thumbnailUrl?.message} />
+            <FieldError id="trail-thumbnail-error" message={errors.thumbnailUrl?.message} />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="trail-description">Descrição</Label>
-            <Textarea id="trail-description" rows={5} aria-invalid={!!errors.description} {...register("description")} />
-            <FieldError message={errors.description?.message} />
+            <Textarea
+              id="trail-description"
+              rows={5}
+              aria-invalid={!!errors.description}
+              aria-describedby={errors.description ? "trail-description-error" : undefined}
+              {...register("description")}
+            />
+            <FieldError id="trail-description-error" message={errors.description?.message} />
           </div>
           <fieldset className="space-y-3 rounded-lg border p-3">
             <legend className="px-1 text-sm font-medium">Assinatura do certificado (opcional)</legend>
             <div className="space-y-2">
               <Label htmlFor="signerName">Nome de quem assina</Label>
-              <Input id="signerName" aria-invalid={!!errors.signerName} {...register("signerName")} />
-              <FieldError message={errors.signerName?.message} />
+              <Input
+                id="signerName"
+                aria-invalid={!!errors.signerName}
+                aria-describedby={errors.signerName ? "signerName-error" : undefined}
+                {...register("signerName")}
+              />
+              <FieldError id="signerName-error" message={errors.signerName?.message} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="signerRole">Cargo</Label>
-              <Input id="signerRole" aria-invalid={!!errors.signerRole} {...register("signerRole")} />
-              <FieldError message={errors.signerRole?.message} />
+              <Input
+                id="signerRole"
+                aria-invalid={!!errors.signerRole}
+                aria-describedby={errors.signerRole ? "signerRole-error" : undefined}
+                {...register("signerRole")}
+              />
+              <FieldError id="signerRole-error" message={errors.signerRole?.message} />
             </div>
             <p className="text-xs text-muted-foreground">
               Sem nome, o certificado sai sem a linha de assinatura. Certificados já emitidos não mudam.

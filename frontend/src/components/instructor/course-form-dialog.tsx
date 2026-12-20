@@ -146,8 +146,13 @@ export function CourseFormDialog({ course, onOpenChange, onSaved }: CourseFormDi
         <form id="course-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-2">
             <Label htmlFor="title">Título</Label>
-            <Input id="title" aria-invalid={!!errors.title} {...register("title")} />
-            <FieldError message={errors.title?.message} />
+            <Input
+              id="title"
+              aria-invalid={!!errors.title}
+              aria-describedby={errors.title ? "title-error" : undefined}
+              {...register("title")}
+            />
+            <FieldError id="title-error" message={errors.title?.message} />
           </div>
 
           <div className="space-y-2">
@@ -159,10 +164,11 @@ export function CourseFormDialog({ course, onOpenChange, onSaved }: CourseFormDi
               max={1000}
               className="w-32"
               aria-invalid={!!errors.workloadHours}
+              aria-describedby={errors.workloadHours ? "workloadHours-error" : undefined}
               {...register("workloadHours", { valueAsNumber: true })}
             />
             <p className="text-xs text-muted-foreground">Aparece no certificado.</p>
-            <FieldError message={errors.workloadHours?.message} />
+            <FieldError id="workloadHours-error" message={errors.workloadHours?.message} />
           </div>
 
           <div className="space-y-2">
@@ -171,15 +177,22 @@ export function CourseFormDialog({ course, onOpenChange, onSaved }: CourseFormDi
               id="thumbnailUrl"
               placeholder="https://..."
               aria-invalid={!!errors.thumbnailUrl}
+              aria-describedby={errors.thumbnailUrl ? "thumbnailUrl-error" : undefined}
               {...register("thumbnailUrl")}
             />
-            <FieldError message={errors.thumbnailUrl?.message} />
+            <FieldError id="thumbnailUrl-error" message={errors.thumbnailUrl?.message} />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="description">Descrição</Label>
-            <Textarea id="description" rows={5} aria-invalid={!!errors.description} {...register("description")} />
-            <FieldError message={errors.description?.message} />
+            <Textarea
+              id="description"
+              rows={5}
+              aria-invalid={!!errors.description}
+              aria-describedby={errors.description ? "description-error" : undefined}
+              {...register("description")}
+            />
+            <FieldError id="description-error" message={errors.description?.message} />
           </div>
 
           {prerequisites && (
@@ -205,13 +218,23 @@ export function CourseFormDialog({ course, onOpenChange, onSaved }: CourseFormDi
               <legend className="px-1 text-sm font-medium">Assinatura do certificado (opcional)</legend>
               <div className="space-y-2">
                 <Label htmlFor="signerName">Nome de quem assina</Label>
-                <Input id="signerName" aria-invalid={!!errors.signerName} {...register("signerName")} />
-                <FieldError message={errors.signerName?.message} />
+                <Input
+                  id="signerName"
+                  aria-invalid={!!errors.signerName}
+                  aria-describedby={errors.signerName ? "signerName-error" : undefined}
+                  {...register("signerName")}
+                />
+                <FieldError id="signerName-error" message={errors.signerName?.message} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="signerRole">Cargo</Label>
-                <Input id="signerRole" aria-invalid={!!errors.signerRole} {...register("signerRole")} />
-                <FieldError message={errors.signerRole?.message} />
+                <Input
+                  id="signerRole"
+                  aria-invalid={!!errors.signerRole}
+                  aria-describedby={errors.signerRole ? "signerRole-error" : undefined}
+                  {...register("signerRole")}
+                />
+                <FieldError id="signerRole-error" message={errors.signerRole?.message} />
               </div>
               <p className="text-xs text-muted-foreground">
                 Sem nome, o certificado sai sem a linha de assinatura. Certificados já emitidos não mudam.

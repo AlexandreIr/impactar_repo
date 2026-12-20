@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AppHeader } from "@/components/app-header";
 import { BackLink } from "@/components/back-link";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getErrorMessage } from "@/lib/api";
@@ -44,7 +45,7 @@ export default function DeletionRequestsPage() {
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
         <BackLink href="/admin/usuarios">Voltar para usuários</BackLink>
         <div>
-          <h2 className="text-xl font-semibold">Pedidos de exclusão de dados</h2>
+          <PageHeading className="text-xl font-semibold">Pedidos de exclusão de dados</PageHeading>
           <p className="text-sm text-muted-foreground">
             Pedidos feitos pelos próprios titulares (LGPD). Efetivar anonimiza o cadastro e não pode ser desfeito;
             os certificados emitidos continuam válidos.

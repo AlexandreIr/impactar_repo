@@ -12,6 +12,7 @@ import { LessonOutline } from "@/components/learning/lesson-outline";
 import { LinkifiedText } from "@/components/learning/linkified-text";
 import { YouTubePlayer, type YouTubePlayerHandle } from "@/components/learning/youtube-player";
 import { LessonNotes } from "@/components/notes/lesson-notes";
+import { PageHeading } from "@/components/page-heading";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getErrorMessage, getErrorStatus } from "@/lib/api";
@@ -125,6 +126,7 @@ export default function LessonPlayerPage() {
             <YouTubePlayer
               key={current.id}
               videoId={current.videoId}
+              title={current.title}
               ref={playerRef}
               startSeconds={moment ?? current.lastPositionSeconds}
               exactStart={moment !== null}
@@ -142,7 +144,7 @@ export default function LessonPlayerPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 wrap-anywhere">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{current.moduleTitle}</p>
-              <h1 className="text-xl font-semibold">{current.title}</h1>
+              <PageHeading className="text-xl font-semibold">{current.title}</PageHeading>
             </div>
             <Button
               className="max-sm:w-full"
@@ -239,7 +241,7 @@ function CourseContentCard({ course, currentLessonId }: { course: StudentCourse 
     <Card className="max-md:gap-0 max-md:py-0 md:sticky md:top-4">
       <button
         type="button"
-        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:hidden"
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring md:hidden"
         aria-expanded={open}
         aria-controls="course-content"
         onClick={() => setOpen((value) => !value)}

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
 import { BackLink } from "@/components/back-link";
+import { PageHeading } from "@/components/page-heading";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getErrorMessage, getErrorStatus } from "@/lib/api";
@@ -85,7 +86,7 @@ export default function StudentQuizPage() {
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
         <div ref={topRef} className="space-y-3">
           <BackLink href={`/cursos/${courseId}`}>{quiz.courseTitle}</BackLink>
-          <h2 className="text-2xl font-semibold">Avaliação final</h2>
+          <PageHeading className="text-2xl font-semibold">Avaliação final</PageHeading>
           <p className="text-sm text-muted-foreground">
             Nota mínima {quiz.passingScore}% · tentativas ilimitadas
             {!result && quiz.bestScore !== null && ` · sua melhor nota: ${quiz.bestScore}%`}
@@ -108,7 +109,7 @@ export default function StudentQuizPage() {
                       <label
                         key={option.id}
                         className={cn(
-                          "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm wrap-anywhere has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                          "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm wrap-anywhere has-focus-visible:ring-3 has-focus-visible:ring-ring",
                           checked && "border-primary bg-secondary",
                           (result || submitting) && "cursor-default",
                         )}

@@ -9,6 +9,7 @@ import { z } from "zod";
 import { AuthShell } from "@/components/brand/auth-shell";
 import { FieldError } from "@/components/field-error";
 import { LogoutButton } from "@/components/logout-button";
+import { PageHeading } from "@/components/page-heading";
 import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,7 +63,9 @@ export default function ChangePasswordPage() {
     <AuthShell>
       <Card className="w-full">
         <CardHeader>
-          <CardTitle className="text-2xl">Crie sua senha</CardTitle>
+          <CardTitle className="text-2xl">
+            <PageHeading className="[font-weight:inherit]">Crie sua senha</PageHeading>
+          </CardTitle>
           <CardDescription>
             No primeiro acesso é preciso trocar a senha provisória enviada por e-mail.
           </CardDescription>
@@ -75,9 +78,10 @@ export default function ChangePasswordPage() {
                 id="currentPassword"
                 autoComplete="current-password"
                 aria-invalid={!!errors.currentPassword}
+                aria-describedby={errors.currentPassword ? "currentPassword-error" : undefined}
                 {...register("currentPassword")}
               />
-              <FieldError message={errors.currentPassword?.message} />
+              <FieldError id="currentPassword-error" message={errors.currentPassword?.message} />
             </div>
 
             <div className="space-y-2">
@@ -86,9 +90,10 @@ export default function ChangePasswordPage() {
                 id="newPassword"
                 autoComplete="new-password"
                 aria-invalid={!!errors.newPassword}
+                aria-describedby={errors.newPassword ? "newPassword-error" : undefined}
                 {...register("newPassword")}
               />
-              <FieldError message={errors.newPassword?.message} />
+              <FieldError id="newPassword-error" message={errors.newPassword?.message} />
             </div>
 
             <div className="space-y-2">
@@ -97,9 +102,10 @@ export default function ChangePasswordPage() {
                 id="confirmPassword"
                 autoComplete="new-password"
                 aria-invalid={!!errors.confirmPassword}
+                aria-describedby={errors.confirmPassword ? "confirmPassword-error" : undefined}
                 {...register("confirmPassword")}
               />
-              <FieldError message={errors.confirmPassword?.message} />
+              <FieldError id="confirmPassword-error" message={errors.confirmPassword?.message} />
             </div>
 
             <Button type="submit" className="w-full" disabled={busy}>

@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { AppHeader } from "@/components/app-header";
 import { FieldError } from "@/components/field-error";
+import { PageHeading } from "@/components/page-heading";
 import { PasswordInput } from "@/components/password-input";
 import { MyDataCard } from "@/components/privacy/my-data-card";
 import { Badge } from "@/components/ui/badge";
@@ -69,9 +70,15 @@ function ProfileForm({ me, onSaved }: { me: Me; onSaved: (me: Me) => void }) {
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       <div className="space-y-2">
         <Label htmlFor="name">Nome completo</Label>
-        <Input id="name" autoComplete="name" aria-invalid={!!errors.name} {...register("name")} />
+        <Input
+          id="name"
+          autoComplete="name"
+          aria-invalid={!!errors.name}
+          aria-describedby={errors.name ? "name-error" : undefined}
+          {...register("name")}
+        />
         <p className="text-xs text-muted-foreground">É o nome impresso nos próximos certificados.</p>
-        <FieldError message={errors.name?.message} />
+        <FieldError id="name-error" message={errors.name?.message} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="email">E-mail (login)</Label>
@@ -123,9 +130,10 @@ function PasswordForm() {
           id="currentPassword"
           autoComplete="current-password"
           aria-invalid={!!errors.currentPassword}
+          aria-describedby={errors.currentPassword ? "currentPassword-error" : undefined}
           {...register("currentPassword")}
         />
-        <FieldError message={errors.currentPassword?.message} />
+        <FieldError id="currentPassword-error" message={errors.currentPassword?.message} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -134,9 +142,10 @@ function PasswordForm() {
             id="newPassword"
             autoComplete="new-password"
             aria-invalid={!!errors.newPassword}
+            aria-describedby={errors.newPassword ? "newPassword-error" : undefined}
             {...register("newPassword")}
           />
-          <FieldError message={errors.newPassword?.message} />
+          <FieldError id="newPassword-error" message={errors.newPassword?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="confirmPassword">Confirme a nova senha</Label>
@@ -144,9 +153,10 @@ function PasswordForm() {
             id="confirmPassword"
             autoComplete="new-password"
             aria-invalid={!!errors.confirmPassword}
+            aria-describedby={errors.confirmPassword ? "confirmPassword-error" : undefined}
             {...register("confirmPassword")}
           />
-          <FieldError message={errors.confirmPassword?.message} />
+          <FieldError id="confirmPassword-error" message={errors.confirmPassword?.message} />
         </div>
       </div>
       <div className="flex justify-end">
@@ -190,6 +200,7 @@ export default function ProfilePage() {
       {/* key: recria o cabeçalho para exibir o nome atualizado */}
       <AppHeader key={headerKey} title="Meu perfil" />
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+        <PageHeading className="sr-only">Meu perfil</PageHeading>
         {!me && <p className="text-muted-foreground">Carregando...</p>}
 
         {me && (

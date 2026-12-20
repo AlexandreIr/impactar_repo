@@ -11,6 +11,7 @@ import { CourseCard } from "@/components/learning/course-card";
 import { LinkifiedText } from "@/components/learning/linkified-text";
 import { ProgressBar } from "@/components/learning/progress-bar";
 import { Thumbnail } from "@/components/learning/thumbnail";
+import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/api";
@@ -64,7 +65,7 @@ export default function StudentTrailPage() {
           <Thumbnail src={trail.thumbnailUrl} kind="trail" className="rounded-lg" />
           <div className="space-y-3">
             <Badge variant="secondary">Trilha</Badge>
-            <h1 className="text-2xl font-semibold">{trail.title}</h1>
+            <PageHeading className="text-2xl font-semibold">{trail.title}</PageHeading>
             <p className="text-sm text-muted-foreground">
               {trail.courses.length} curso(s)
               {trail.workloadHours > 0 ? ` · ${trail.workloadHours}h no total` : ""}
@@ -74,7 +75,7 @@ export default function StudentTrailPage() {
 
             {trail.enrolled ? (
               <div className="max-w-sm space-y-1">
-                <ProgressBar percent={trail.progress.percent} />
+                <ProgressBar percent={trail.progress.percent} label="Progresso na trilha" />
                 <p className="text-xs text-muted-foreground">
                   {trail.progress.percent}% · {trail.progress.completedLessons} de {trail.progress.totalLessons} aulas
                 </p>

@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { DM_Sans, Outfit } from "next/font/google";
 
 import { SessionGuard } from "@/components/session-guard";
+import { SkipLink } from "@/components/skip-link";
 import { SiteFooter } from "@/components/site-footer";
 import { Toaster } from "@/components/ui/sonner";
+import { VLibrasWidget } from "@/components/vlibras-widget";
 
 import "./globals.css";
 
@@ -23,7 +25,8 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "Impactar · Formação docente",
+  // Cada tela define o próprio título (PageHeading ou metadata): "<tela> · Impactar" (WCAG 2.4.2)
+  title: { default: "Impactar · Formação docente", template: "%s · Impactar" },
   description: "Plataforma de formação de professores",
 };
 
@@ -35,11 +38,13 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className={`${dmSans.variable} ${outfit.variable} antialiased group/body flex min-h-dvh flex-col`}>
+        <SkipLink />
         <SessionGuard />
         {/* Ocupa o espaço que sobra: em página curta, o rodapé fica no fim da tela */}
         <div className="flex grow flex-col [&>main]:w-full">{children}</div>
         <SiteFooter />
         <Toaster richColors position="top-right" />
+        <VLibrasWidget />
       </body>
     </html>
   );

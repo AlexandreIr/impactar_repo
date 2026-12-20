@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { TrailFormDialog } from "@/components/admin/trail-form-dialog";
 import { AppHeader } from "@/components/app-header";
+import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -43,7 +44,7 @@ export default function AdminTrailsPage() {
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl font-semibold">Trilhas</h2>
+            <PageHeading className="text-xl font-semibold">Trilhas</PageHeading>
             <p className="text-sm text-muted-foreground">
               {trails ? `${trails.length} trilha(s)` : "Carregando..."}
             </p>
@@ -64,7 +65,7 @@ export default function AdminTrailsPage() {
             <li key={trail.id}>
               <Link
                 href={`/admin/trilhas/${trail.id}`}
-                className="flex items-center gap-3 rounded-lg border bg-card p-4 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex items-center gap-3 rounded-lg border bg-card p-4 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring"
               >
                 <span className="min-w-0 flex-1 space-y-2">
                   <span className="block font-medium wrap-anywhere">{trail.title}</span>

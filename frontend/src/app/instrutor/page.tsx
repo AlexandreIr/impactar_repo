@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app-header";
 import { CourseFormDialog } from "@/components/instructor/course-form-dialog";
+import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,7 +37,7 @@ export default function InstructorCoursesPage() {
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl font-semibold">Cursos</h2>
+            <PageHeading className="text-xl font-semibold">Cursos</PageHeading>
             <p className="text-sm text-muted-foreground">
               {courses ? `${courses.length} curso(s)` : "Carregando..."}
             </p>

@@ -18,6 +18,9 @@ interface SchoolPickerProps {
   /** Padrão: todas as escolas (admin). A referência precisa ser estável entre renderizações. */
   search?: (term: string) => Promise<SchoolOption[]>;
   placeholder?: string;
+  /** Erro do campo (S5-03): marca o campo e liga a mensagem ao leitor de tela */
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
 }
 
 const searchAllSchools = (term: string) => userService.searchSchools(term);
@@ -30,6 +33,8 @@ export function SchoolPicker({
   disabled,
   search = searchAllSchools,
   placeholder = "Buscar escola ou diretoria",
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
 }: SchoolPickerProps) {
   const [term, setTerm] = useState("");
   const [results, setResults] = useState<SchoolOption[]>([]);
@@ -89,6 +94,8 @@ export function SchoolPicker({
         value={term}
         onChange={(event) => handleTermChange(event.target.value)}
         disabled={disabled}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
       />
       {trimmed.length >= MIN_TERM && (
         <div className="max-h-48 overflow-y-auto rounded-md border">

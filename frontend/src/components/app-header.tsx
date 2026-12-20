@@ -39,8 +39,8 @@ export function AppHeader({ title }: { title: string }) {
               <Logo size="sm" />
             </Link>
             <span className="hidden h-8 w-px bg-border md:block" aria-hidden="true" />
-            {/* No celular o título da página já aparece logo abaixo; aqui fica só para o leitor de tela */}
-            <h1 className="sr-only text-lg font-semibold md:not-sr-only">{title}</h1>
+            {/* Nome da seção (só no computador). O h1 é o título de cada tela (PageHeading, S5-03) */}
+            <p className="hidden font-heading text-lg font-semibold md:block">{title}</p>
           </div>
           {navItems.length > 1 && (
             <nav className="hidden gap-1 md:flex" aria-label="Principal">

@@ -6,6 +6,7 @@ import { CheckCircle2, ShieldX } from "lucide-react";
 import { toast } from "sonner";
 
 import { AuthShell } from "@/components/brand/auth-shell";
+import { PageHeading } from "@/components/page-heading";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getErrorMessage, getErrorStatus } from "@/lib/api";
@@ -51,7 +52,9 @@ export default function ConfirmSignupPage() {
         {state === "ready" && (
           <>
             <CardHeader>
-              <CardTitle className="text-2xl">Confirmar cadastro</CardTitle>
+              <CardTitle className="text-2xl">
+                <PageHeading className="[font-weight:inherit]">Confirmar cadastro</PageHeading>
+              </CardTitle>
               <CardDescription>Falta só este passo para criar a sua conta.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -66,7 +69,9 @@ export default function ConfirmSignupPage() {
           <>
             <CardHeader>
               <ShieldX className="size-8 text-destructive" />
-              <CardTitle className="text-2xl">Link inválido ou expirado</CardTitle>
+              <CardTitle className="text-2xl">
+                <PageHeading className="[font-weight:inherit]">Link inválido ou expirado</PageHeading>
+              </CardTitle>
               <CardDescription>
                 Se você já confirmou, é só entrar. Se não, abra o convite de novo e refaça o cadastro: o link de
                 confirmação vale por 24 horas, e só o do último e-mail funciona.
@@ -84,7 +89,9 @@ export default function ConfirmSignupPage() {
           <>
             <CardHeader>
               <CheckCircle2 className="size-8 text-primary" />
-              <CardTitle className="text-2xl">Conta criada</CardTitle>
+              <CardTitle className="text-2xl">
+                <PageHeading className="[font-weight:inherit]">Conta criada</PageHeading>
+              </CardTitle>
               <CardDescription>Entre com o e-mail e a senha que você escolheu.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

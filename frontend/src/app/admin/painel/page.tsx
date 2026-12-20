@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { SchoolPicker } from "@/components/admin/school-picker";
 import { AppHeader } from "@/components/app-header";
+import { PageHeading } from "@/components/page-heading";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -141,7 +142,7 @@ export default function AdminDashboardPage() {
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-xl font-semibold">Painel</h2>
+            <PageHeading className="text-xl font-semibold">Painel</PageHeading>
             <p className="text-sm text-muted-foreground">Alunos com conta ativa e trilhas publicadas.</p>
           </div>
           <div className="space-y-1 sm:text-right">

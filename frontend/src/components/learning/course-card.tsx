@@ -19,7 +19,7 @@ export function CourseCard({ course, position }: { course: CourseCardData; posit
               {position !== undefined && <span className="mr-1.5 text-muted-foreground">{position}.</span>}
               <Link
                 href={`/cursos/${course.id}`}
-                className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+                className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring"
               >
                 {course.title}
               </Link>
@@ -39,7 +39,7 @@ export function CourseCard({ course, position }: { course: CourseCardData; posit
           )}
           {course.enrolled ? (
             <div className="space-y-1 pt-1">
-              <ProgressBar percent={course.progress.percent} />
+              <ProgressBar percent={course.progress.percent} label="Progresso no curso" />
               <p className="text-xs text-muted-foreground">
                 {course.progress.percent}% · {course.progress.completedLessons} de {course.progress.totalLessons} aulas
               </p>

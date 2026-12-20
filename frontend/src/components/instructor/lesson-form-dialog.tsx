@@ -97,8 +97,13 @@ export function LessonFormDialog({ moduleId, lesson, onOpenChange, onSaved, onCh
         <form id="lesson-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-2">
             <Label htmlFor="lesson-title">Título</Label>
-            <Input id="lesson-title" aria-invalid={!!errors.title} {...register("title")} />
-            <FieldError message={errors.title?.message} />
+            <Input
+              id="lesson-title"
+              aria-invalid={!!errors.title}
+              aria-describedby={errors.title ? "lesson-title-error" : undefined}
+              {...register("title")}
+            />
+            <FieldError id="lesson-title-error" message={errors.title?.message} />
           </div>
 
           <div className="space-y-2">
@@ -107,9 +112,10 @@ export function LessonFormDialog({ moduleId, lesson, onOpenChange, onSaved, onCh
               id="videoUrl"
               placeholder="https://www.youtube.com/watch?v=..."
               aria-invalid={!!errors.videoUrl}
+              aria-describedby={errors.videoUrl ? "videoUrl-error" : undefined}
               {...register("videoUrl")}
             />
-            <FieldError message={errors.videoUrl?.message} />
+            <FieldError id="videoUrl-error" message={errors.videoUrl?.message} />
             {previewId && (
               <iframe
                 key={previewId}
@@ -129,10 +135,11 @@ export function LessonFormDialog({ moduleId, lesson, onOpenChange, onSaved, onCh
               rows={6}
               placeholder="Resumo da aula, orientações e links de apoio (https://...)"
               aria-invalid={!!errors.description}
+              aria-describedby={errors.description ? "lesson-description-error" : undefined}
               {...register("description")}
             />
             <p className="text-xs text-muted-foreground">Links que começam com https:// ficam clicáveis para o aluno.</p>
-            <FieldError message={errors.description?.message} />
+            <FieldError id="lesson-description-error" message={errors.description?.message} />
           </div>
         </form>
 

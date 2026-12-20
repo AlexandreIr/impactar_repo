@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { AuthShell } from "@/components/brand/auth-shell";
 import { FieldError } from "@/components/field-error";
+import { PageHeading } from "@/components/page-heading";
 import { PasswordInput } from "@/components/password-input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -79,7 +80,9 @@ export default function ResetPasswordPage() {
           <>
             <CardHeader>
               <ShieldX className="size-8 text-destructive" />
-              <CardTitle className="text-2xl">Link inválido ou expirado</CardTitle>
+              <CardTitle className="text-2xl">
+                <PageHeading className="[font-weight:inherit]">Link inválido ou expirado</PageHeading>
+              </CardTitle>
               <CardDescription>
                 Os links de redefinição valem por 10 minutos e só podem ser usados uma vez. Peça um novo.
               </CardDescription>
@@ -101,7 +104,9 @@ export default function ResetPasswordPage() {
         {linkState === "valid" && (
           <>
             <CardHeader>
-              <CardTitle className="text-2xl">Nova senha</CardTitle>
+              <CardTitle className="text-2xl">
+                <PageHeading className="[font-weight:inherit]">Nova senha</PageHeading>
+              </CardTitle>
               <CardDescription>Crie uma nova senha para acessar a plataforma.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -113,9 +118,10 @@ export default function ResetPasswordPage() {
                     autoComplete="new-password"
                     autoFocus
                     aria-invalid={!!errors.newPassword}
+                    aria-describedby={errors.newPassword ? "newPassword-error" : undefined}
                     {...register("newPassword")}
                   />
-                  <FieldError message={errors.newPassword?.message} />
+                  <FieldError id="newPassword-error" message={errors.newPassword?.message} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="confirmPassword">Confirme a nova senha</Label>
@@ -123,9 +129,10 @@ export default function ResetPasswordPage() {
                     id="confirmPassword"
                     autoComplete="new-password"
                     aria-invalid={!!errors.confirmPassword}
+                    aria-describedby={errors.confirmPassword ? "confirmPassword-error" : undefined}
                     {...register("confirmPassword")}
                   />
-                  <FieldError message={errors.confirmPassword?.message} />
+                  <FieldError id="confirmPassword-error" message={errors.confirmPassword?.message} />
                 </div>
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
                   {isSubmitting ? "Salvando..." : "Redefinir senha"}

@@ -12,6 +12,7 @@ import { z } from "zod";
 import { SchoolPicker } from "@/components/admin/school-picker";
 import { AuthShell } from "@/components/brand/auth-shell";
 import { FieldError } from "@/components/field-error";
+import { PageHeading } from "@/components/page-heading";
 import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -124,7 +125,9 @@ export default function InviteSignupPage() {
         {state === "invalid" && (
           <CardHeader>
             <ShieldX className="size-8 text-destructive" />
-            <CardTitle className="text-2xl">Convite inválido ou expirado</CardTitle>
+            <CardTitle className="text-2xl">
+              <PageHeading className="[font-weight:inherit]">Convite inválido ou expirado</PageHeading>
+            </CardTitle>
             <CardDescription>Peça um novo link a quem enviou o convite.</CardDescription>
           </CardHeader>
         )}
@@ -132,7 +135,9 @@ export default function InviteSignupPage() {
         {state === "unavailable" && (
           <>
             <CardHeader>
-              <CardTitle className="text-2xl">Não foi possível abrir o convite</CardTitle>
+              <CardTitle className="text-2xl">
+                <PageHeading className="[font-weight:inherit]">Não foi possível abrir o convite</PageHeading>
+              </CardTitle>
               <CardDescription>O servidor não respondeu. Aguarde um minuto e tente de novo.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -153,7 +158,9 @@ export default function InviteSignupPage() {
           <>
             <CardHeader>
               <MailCheck className="size-8 text-primary" />
-              <CardTitle className="text-2xl">Confirme o seu e-mail</CardTitle>
+              <CardTitle className="text-2xl">
+                <PageHeading className="[font-weight:inherit]">Confirme o seu e-mail</PageHeading>
+              </CardTitle>
               <CardDescription className="wrap-anywhere">
                 Enviamos um link para <strong>{getValues("email")}</strong>. Abra o e-mail e confirme em até{" "}
                 <strong>24 horas</strong> para criar a sua conta.
@@ -171,7 +178,9 @@ export default function InviteSignupPage() {
         {state === "form" && (
           <>
             <CardHeader>
-              <CardTitle className="text-2xl">Criar conta</CardTitle>
+              <CardTitle className="text-2xl">
+                <PageHeading className="[font-weight:inherit]">Criar conta</PageHeading>
+              </CardTitle>
               <CardDescription>
                 {invite?.directorateName
                   ? `Cadastro de professores da diretoria de ensino ${invite.directorateName}.`
@@ -194,10 +203,11 @@ export default function InviteSignupPage() {
                     autoComplete="name"
                     className="h-10"
                     aria-invalid={!!errors.name}
+                    aria-describedby={errors.name ? "name-error" : undefined}
                     {...register("name")}
                   />
                   <p className="text-xs text-muted-foreground">É o nome impresso nos certificados.</p>
-                  <FieldError message={errors.name?.message} />
+                  <FieldError id="name-error" message={errors.name?.message} />
                 </div>
 
                 <div className="space-y-2">
@@ -209,6 +219,7 @@ export default function InviteSignupPage() {
                     className="h-10"
                     placeholder={invite?.allowedEmailDomain ? `nome@${invite.allowedEmailDomain}` : undefined}
                     aria-invalid={!!errors.email}
+                    aria-describedby={errors.email ? "email-error" : undefined}
                     {...register("email")}
                   />
                   {invite?.allowedEmailDomain && (
@@ -216,7 +227,7 @@ export default function InviteSignupPage() {
                       Este convite só aceita e-mails @{invite.allowedEmailDomain}.
                     </p>
                   )}
-                  <FieldError message={errors.email?.message} />
+                  <FieldError id="email-error" message={errors.email?.message} />
                 </div>
 
                 <div className="space-y-2">
@@ -226,9 +237,10 @@ export default function InviteSignupPage() {
                     autoComplete="off"
                     className="h-10"
                     aria-invalid={!!errors.functionalId}
+                    aria-describedby={errors.functionalId ? "functionalId-error" : undefined}
                     {...register("functionalId")}
                   />
-                  <FieldError message={errors.functionalId?.message} />
+                  <FieldError id="functionalId-error" message={errors.functionalId?.message} />
                 </div>
 
                 <div className="space-y-2">
@@ -243,8 +255,10 @@ export default function InviteSignupPage() {
                     search={searchSchools}
                     placeholder={invite?.directorateName ? "Buscar escola" : "Buscar escola ou diretoria"}
                     disabled={isSubmitting}
+                    aria-invalid={!!schoolError}
+                    aria-describedby={schoolError ? "school-error" : undefined}
                   />
-                  <FieldError message={schoolError} />
+                  <FieldError id="school-error" message={schoolError} />
                 </div>
 
                 <div className="space-y-2">
@@ -254,9 +268,10 @@ export default function InviteSignupPage() {
                     autoComplete="new-password"
                     className="h-10"
                     aria-invalid={!!errors.password}
+                    aria-describedby={errors.password ? "password-error" : undefined}
                     {...register("password")}
                   />
-                  <FieldError message={errors.password?.message} />
+                  <FieldError id="password-error" message={errors.password?.message} />
                 </div>
 
                 <div className="space-y-2">
@@ -266,9 +281,10 @@ export default function InviteSignupPage() {
                     autoComplete="new-password"
                     className="h-10"
                     aria-invalid={!!errors.confirmPassword}
+                    aria-describedby={errors.confirmPassword ? "confirmPassword-error" : undefined}
                     {...register("confirmPassword")}
                   />
-                  <FieldError message={errors.confirmPassword?.message} />
+                  <FieldError id="confirmPassword-error" message={errors.confirmPassword?.message} />
                 </div>
 
                 <Button type="submit" variant="action" className="h-10 w-full" disabled={isSubmitting}>

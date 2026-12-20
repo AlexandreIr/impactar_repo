@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 
+import { PageHeading } from "@/components/page-heading";
 import { PublicHeader } from "@/components/public-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,7 +28,9 @@ export default function ValidateFormPage() {
         <Card>
           <CardHeader>
             <ShieldCheck className="size-8 text-primary" />
-            <CardTitle className="text-xl">Validar certificado</CardTitle>
+            <CardTitle className="text-xl">
+              <PageHeading className="[font-weight:inherit]">Validar certificado</PageHeading>
+            </CardTitle>
             <CardDescription>Digite o código impresso no rodapé do certificado.</CardDescription>
           </CardHeader>
           <CardContent>

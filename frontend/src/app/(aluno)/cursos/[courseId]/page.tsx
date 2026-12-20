@@ -11,6 +11,7 @@ import { LinkifiedText } from "@/components/learning/linkified-text";
 import { MissingPrerequisites } from "@/components/learning/missing-prerequisites";
 import { ResumeActions, ResumeSummary } from "@/components/learning/resume-actions";
 import { Thumbnail } from "@/components/learning/thumbnail";
+import { PageHeading } from "@/components/page-heading";
 import { QuizSummaryCard } from "@/components/quiz/quiz-summary-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,7 +75,7 @@ export default function StudentCoursePage() {
           <div className="space-y-4">
             <Thumbnail src={course.thumbnailUrl} className="rounded-lg" />
             <div>
-              <h1 className="text-2xl font-semibold">{course.title}</h1>
+              <PageHeading className="text-2xl font-semibold">{course.title}</PageHeading>
               <p className="text-sm text-muted-foreground">
                 {course.workloadHours ? `${course.workloadHours}h · ` : ""}
                 {course.progress.totalLessons} aulas · {course.instructorName}

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { AppHeader } from "@/components/app-header";
 import { StudentAreaTabs } from "@/components/learning/student-area-tabs";
 import { SendCertificateDialog } from "@/components/learning/send-certificate-dialog";
+import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,7 +37,7 @@ export default function CertificatesPage() {
         <StudentAreaTabs />
 
         <div>
-          <h2 className="text-xl font-semibold">Meus certificados</h2>
+          <PageHeading className="text-xl font-semibold">Meus certificados</PageHeading>
           <p className="text-sm text-muted-foreground">
             Emitidos automaticamente quando você conclui todas as aulas de um curso ou trilha.
           </p>

@@ -8,6 +8,7 @@ import { InviteLinkDialog } from "@/components/admin/invites/invite-link-dialog"
 import { AppHeader } from "@/components/app-header";
 import { BackLink } from "@/components/back-link";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -82,7 +83,7 @@ export default function AdminInvitesPage() {
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl font-semibold">Convites</h2>
+            <PageHeading className="text-xl font-semibold">Convites</PageHeading>
             <p className="text-sm text-muted-foreground">
               Links para os professores criarem a própria conta. Revogar vale na hora.
             </p>

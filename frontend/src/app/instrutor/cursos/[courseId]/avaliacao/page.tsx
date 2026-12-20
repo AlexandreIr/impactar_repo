@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { AppHeader } from "@/components/app-header";
 import { BackLink } from "@/components/back-link";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PageHeading } from "@/components/page-heading";
 import { newOption, newQuestion, QuestionEditor, type QuestionDraft } from "@/components/quiz/question-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -159,7 +160,7 @@ export default function QuizEditorPage() {
         >
           <BackLink href={`/instrutor/cursos/${courseId}`}>Voltar ao curso</BackLink>
         </div>
-        <h2 className="text-xl font-semibold">Avaliação final</h2>
+        <PageHeading className="text-xl font-semibold">Avaliação final</PageHeading>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <fieldset disabled={saving} className="min-w-0 space-y-4">

@@ -9,6 +9,7 @@ import { AppHeader } from "@/components/app-header";
 import { StudentAreaTabs } from "@/components/learning/student-area-tabs";
 import { ExportNotesButton } from "@/components/notes/export-notes-button";
 import { NoteItem } from "@/components/notes/note-item";
+import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -100,7 +101,7 @@ export default function NotesPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold">Minhas anotações</h2>
+            <PageHeading className="text-xl font-semibold">Minhas anotações</PageHeading>
             <p className="text-sm text-muted-foreground">Só você vê suas anotações.</p>
           </div>
           {filtered.length > 0 && <ExportNotesButton title={exportTitle} notes={filtered} />}

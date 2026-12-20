@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
 import { UserFormDialog } from "@/components/admin/user-form-dialog";
 import { AppHeader } from "@/components/app-header";
+import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -107,7 +108,7 @@ export default function AdminUsersPage() {
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl font-semibold">Usuários</h2>
+            <PageHeading className="text-xl font-semibold">Usuários</PageHeading>
             <p className="text-sm text-muted-foreground">
               {result ? `${result.totalElements} usuário(s)` : "Carregando..."}
             </p>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ShieldCheck, ShieldX } from "lucide-react";
 
+import { PageHeading } from "@/components/page-heading";
 import { PublicHeader } from "@/components/public-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,7 +41,7 @@ export default function ValidateCertificatePage() {
             <CardContent className="space-y-5 py-6 text-center">
               <ShieldCheck className="mx-auto size-12 text-primary" />
               <div>
-                <h1 className="text-xl font-semibold">Certificado válido</h1>
+                <PageHeading className="text-xl font-semibold">Certificado válido</PageHeading>
                 <p className="text-sm text-muted-foreground">Emitido pela plataforma impactar.</p>
               </div>
               <dl className="space-y-3 text-left text-sm">
@@ -75,9 +76,9 @@ export default function ValidateCertificatePage() {
           <Card>
             <CardContent className="space-y-3 py-8 text-center">
               <ShieldX className="mx-auto size-12 text-destructive" />
-              <h1 className="text-xl font-semibold">
+              <PageHeading className="text-xl font-semibold">
                 {state.status === "not-found" ? "Certificado não encontrado" : "Não foi possível validar agora"}
-              </h1>
+              </PageHeading>
               <p className="text-sm text-muted-foreground">
                 {state.status === "not-found"
                   ? "Confira se o código foi digitado exatamente como aparece no certificado."

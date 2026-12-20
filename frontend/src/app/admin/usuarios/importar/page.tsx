@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ImportPanel } from "@/components/admin/import/import-panel";
 import { AppHeader } from "@/components/app-header";
 import { BackLink } from "@/components/back-link";
+import { PageHeading } from "@/components/page-heading";
 import { cn } from "@/lib/utils";
 import type { ImportType } from "@/types/import";
 
@@ -30,7 +31,7 @@ export default function ImportsPage() {
         <BackLink href="/admin/usuarios">Voltar para usuários</BackLink>
 
         <div>
-          <h2 className="text-xl font-semibold">Importações</h2>
+          <PageHeading className="text-xl font-semibold">Importações</PageHeading>
           <p className="text-sm text-muted-foreground">
             Cadastre diretorias, escolas e usuários a partir de planilhas. Importe a estrutura antes dos usuários.
           </p>

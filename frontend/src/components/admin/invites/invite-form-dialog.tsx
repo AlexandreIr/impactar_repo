@@ -98,10 +98,11 @@ export function InviteFormDialog({ onOpenChange, onCreated }: InviteFormDialogPr
               id="label"
               placeholder="Ex.: DE Norte 1 — professores"
               aria-invalid={!!errors.label}
+              aria-describedby={errors.label ? "label-error" : undefined}
               {...register("label")}
             />
             <p className="text-xs text-muted-foreground">Só a administração vê.</p>
-            <FieldError message={errors.label?.message} />
+            <FieldError id="label-error" message={errors.label?.message} />
           </div>
 
           <div className="space-y-2">
@@ -133,10 +134,11 @@ export function InviteFormDialog({ onOpenChange, onCreated }: InviteFormDialogPr
                 id="maxUses"
                 inputMode="numeric"
                 aria-invalid={!!errors.maxUses}
+                aria-describedby={errors.maxUses ? "maxUses-error" : undefined}
                 {...register("maxUses")}
               />
               <p className="text-xs text-muted-foreground">Vazio: sem limite.</p>
-              <FieldError message={errors.maxUses?.message} />
+              <FieldError id="maxUses-error" message={errors.maxUses?.message} />
             </div>
           </div>
 
@@ -148,9 +150,10 @@ export function InviteFormDialog({ onOpenChange, onCreated }: InviteFormDialogPr
               autoComplete="off"
               placeholder="professor.educacao.sp.gov.br"
               aria-invalid={!!errors.allowedEmailDomain}
+              aria-describedby={errors.allowedEmailDomain ? "allowedEmailDomain-error" : undefined}
               {...register("allowedEmailDomain")}
             />
-            <FieldError message={errors.allowedEmailDomain?.message} />
+            <FieldError id="allowedEmailDomain-error" message={errors.allowedEmailDomain?.message} />
           </div>
         </form>
 

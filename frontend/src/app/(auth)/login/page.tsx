@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { AuthShell } from "@/components/brand/auth-shell";
 import { FieldError } from "@/components/field-error";
+import { PageHeading } from "@/components/page-heading";
 import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,7 +60,9 @@ export default function LoginPage() {
     <AuthShell>
       <Card className="w-full">
         <CardHeader>
-          <CardTitle className="text-2xl">Entrar</CardTitle>
+          <CardTitle className="text-2xl">
+            <PageHeading className="[font-weight:inherit]">Entrar</PageHeading>
+          </CardTitle>
           <CardDescription>Entre com o e-mail e a senha recebidos da administração.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -71,9 +74,10 @@ export default function LoginPage() {
                 type="email"
                 autoComplete="email"
                 aria-invalid={!!errors.email}
+                aria-describedby={errors.email ? "email-error" : undefined}
                 {...register("email")}
               />
-              <FieldError message={errors.email?.message} />
+              <FieldError id="email-error" message={errors.email?.message} />
             </div>
 
             <div className="space-y-2">
@@ -85,9 +89,10 @@ export default function LoginPage() {
                 id="password"
                 autoComplete="current-password"
                 aria-invalid={!!errors.password}
+                aria-describedby={errors.password ? "password-error" : undefined}
                 {...register("password")}
               />
-              <FieldError message={errors.password?.message} />
+              <FieldError id="password-error" message={errors.password?.message} />
               <Link
                   href="/esqueci-senha"
                   className="inline-flex min-h-10 items-center text-sm text-muted-foreground underline-offset-4 md:min-h-0 hover:text-foreground hover:underline"

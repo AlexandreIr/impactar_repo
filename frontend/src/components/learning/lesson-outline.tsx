@@ -17,7 +17,7 @@ export function LessonOutline({ course, currentLessonId, linkLessons }: LessonOu
     <div className="space-y-4">
       {course.enrolled && (
         <div className="space-y-1.5">
-          <ProgressBar percent={course.progress.percent} />
+          <ProgressBar percent={course.progress.percent} label="Progresso no curso" />
           <p className="text-xs text-muted-foreground">
             {course.progress.percent}% · {course.progress.completedLessons} de {course.progress.totalLessons} aulas
             concluídas

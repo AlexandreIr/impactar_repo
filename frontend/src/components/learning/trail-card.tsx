@@ -24,7 +24,7 @@ export function TrailCard({ trail }: { trail: TrailCardData }) {
           {trail.description && <p className="line-clamp-2 text-sm text-muted-foreground">{trail.description}</p>}
           {trail.enrolled && (
             <div className="space-y-1 pt-1">
-              <ProgressBar percent={trail.progress.percent} />
+              <ProgressBar percent={trail.progress.percent} label="Progresso na trilha" />
               <p className="text-xs text-muted-foreground">{trail.progress.percent}% concluído</p>
             </div>
           )}

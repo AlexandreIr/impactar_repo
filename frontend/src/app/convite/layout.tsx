@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 /** O token vai na URL: fora dos buscadores e sem Referer para outros sites. */
 export const metadata: Metadata = {
-  title: "Cadastro · Impactar",
+  title: "Cadastro",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

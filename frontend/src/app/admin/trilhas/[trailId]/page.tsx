@@ -11,6 +11,7 @@ import { AppHeader } from "@/components/app-header";
 import { BackLink } from "@/components/back-link";
 import { ConfirmDialog, type ConfirmDialogProps } from "@/components/confirm-dialog";
 import { Thumbnail } from "@/components/learning/thumbnail";
+import { PageHeading } from "@/components/page-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -164,7 +165,7 @@ export default function AdminTrailEditorPage() {
             )}
             <div className="flex-1 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl font-semibold">{trail.title}</h2>
+                <PageHeading className="text-xl font-semibold">{trail.title}</PageHeading>
                 <Badge variant={trail.published ? "default" : "secondary"}>
                   {trail.published ? "Publicada" : "Rascunho"}
                 </Badge>
