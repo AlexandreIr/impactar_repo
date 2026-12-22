@@ -23,7 +23,7 @@ function sentryCspReportUri(dsn: string | undefined): string | null {
   }
 }
 
-function contentSecurityPolicy(): string {
+function contentSecurityPolicy(enforce: boolean): string {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     // Next.js injeta scripts inline na hidratação; nonce exigiria renderizar tudo dinamicamente.
@@ -60,7 +60,8 @@ function contentSecurityPolicy(): string {
 
   const reportUri = sentryCspReportUri(process.env.NEXT_PUBLIC_SENTRY_DSN);
   const parts = Object.entries(directives).map(([name, values]) => `${name} ${values.join(" ")}`);
-  if (!isDev) parts.push("upgrade-insecure-requests");
+  // Só vale em modo enforce: em report-only o navegador ignora e avisa no Console a cada página
+  if (enforce && !isDev) parts.push("upgrade-insecure-requests");
   if (reportUri) parts.push(`report-uri ${reportUri}`);
   return parts.join("; ");
 }
@@ -70,7 +71,7 @@ export function securityHeaders(): { key: string; value: string }[] {
   const headers = [
     {
       key: enforce ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only",
-      value: contentSecurityPolicy(),
+      value: contentSecurityPolicy(enforce),
     },
     { key: "X-Content-Type-Options", value: "nosniff" },
     // A plataforma não pode ser embutida em outro site (clickjacking)
